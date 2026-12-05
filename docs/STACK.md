@@ -9,10 +9,10 @@ Vertical flow (see nexus-training `foundation-stack-architecture` media):
 | API | `incident_copilot.app` | FastAPI, Pydantic v2 |
 | Config | `incident_copilot.config` | pydantic-settings |
 | Models | `incident_copilot.llm` → `models/` | Pydantic AI (`chapter-1`+) |
-| Knowledge | `incident_copilot.rag` | `chapter-2`+ |
-| Data | `store`, `memory` | Postgres, Redis, Qdrant `chapter-2`+ |
+| Knowledge | `incident_copilot.knowledge` | `chapter-2`+ |
+| Data | `store`, `incident_copilot.data` | Postgres, Redis, Qdrant `chapter-2`+ |
 | Orchestration | `incident_copilot.agents` | Pydantic AI Agent `chapter-3`+ |
-| Tools | `incident_copilot.mcp_tools` | `chapter-3`+ |
+| Tools | `incident_copilot.tools` | `chapter-3`+ |
 | Observability | `traces`, `guardrails`, `evals`, `observability/logfire_setup` | **Logfire** `chapter-4`+ |
 | Frontend | `frontend/` | React, Vite |
 | Deploy | `deploy/`, `docker-compose.yaml` | `chapter-5` |

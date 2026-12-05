@@ -16,6 +16,8 @@ from incident_copilot.config import settings
 from incident_copilot.data.memory import recall, remember
 from incident_copilot.knowledge import context_builder, ingest
 from incident_copilot.knowledge.retrieve import chunk_count
+from incident_copilot.observability import evals, guardrails, traces
+from incident_copilot.observability.logfire_setup import setup_logfire
 from incident_copilot.store import Message
 from incident_copilot.tools.mcp import list_tools
 from incident_copilot.version import git_ref
@@ -30,7 +32,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-FOUNDATION_CHAPTER = 3
+FOUNDATION_CHAPTER = 4
 
 
 class ChatIn(BaseModel):
@@ -44,6 +46,7 @@ class ChatIn(BaseModel):
 @app.on_event("startup")
 def _startup() -> None:
     ingest()
+    setup_logfire(app)
 
 
 @app.get("/health")
@@ -58,6 +61,7 @@ def health() -> dict[str, Any]:
         "redis": bool(settings.redis_url),
         "qdrant": bool(settings.qdrant_url),
         "orchestration": "pydantic-ai",
+        "logfire": bool(settings.logfire_token),
     }
 
 
@@ -81,6 +85,23 @@ def tools() -> list[dict[str, str]]:
     return list_tools()
 
 
+@app.get("/v1/traces")
+def get_traces() -> list[dict[str, Any]]:
+    return traces.list_spans()
+
+
+@app.get("/v1/changes")
+def changes() -> list[dict[str, Any]]:
+    return store.change_requests()
+
+
+@app.post("/v1/evals/run")
+def run_evals(model: str = "claude") -> dict[str, Any]:
+    report = evals.run_suite(model)
+    traces.record("eval_suite", report)
+    return report
+
+
 def _plain(model: str, ticket_id: str, text: str) -> dict[str, Any]:
     ticket = store.get_ticket(ticket_id) or {"id": ticket_id, "title": "", "summary": ""}
     prompt, citations = context_builder(ticket, text, recall(ticket_id))
@@ -90,14 +111,24 @@ def _plain(model: str, ticket_id: str, text: str) -> dict[str, Any]:
 
 @app.post("/v1/chat")
 def chat(body: ChatIn) -> StreamingResponse:
-    store.append_message(body.ticket_id, Message(role="user", content=body.message, model=body.model))
-    remember(body.ticket_id, f"user: {body.message}")
+    scan = guardrails.scan(body.message)
+    if scan["blocked"]:
+        def blocked():
+            yield "data: " + json.dumps({"error": "Blocked by prompt-injection guardrail.", "guardrails": scan}) + "\n\n"
+            yield "data: [DONE]\n\n"
+
+        return StreamingResponse(blocked(), media_type="text/event-stream")
+
+    text = scan["redacted"]
+    store.append_message(body.ticket_id, Message(role="user", content=text, model=body.model))
+    remember(body.ticket_id, f"user: {text}")
 
     def gen():
         if body.compare:
-            a = run_incident(body.ticket_id, body.message, "claude") if body.use_agent else _plain("claude", body.ticket_id, body.message)
-            b = run_incident(body.ticket_id, body.message, "gpt") if body.use_agent else _plain("gpt", body.ticket_id, body.message)
-            payload = {"compare": True, "claude": a, "gpt": b}
+            a = run_incident(body.ticket_id, text, "claude") if body.use_agent else _plain("claude", body.ticket_id, text)
+            b = run_incident(body.ticket_id, text, "gpt") if body.use_agent else _plain("gpt", body.ticket_id, text)
+            payload = {"compare": True, "claude": a, "gpt": b, "guardrails": scan}
+            traces.record("compare", {"ticket_id": body.ticket_id})
             store.append_message(
                 body.ticket_id,
                 Message(role="assistant", content=a["answer"] + "\n\n---\n\n" + b["answer"], model="compare"),
@@ -107,7 +138,10 @@ def chat(body: ChatIn) -> StreamingResponse:
             return
 
         if body.use_agent:
-            out = run_incident(body.ticket_id, body.message, body.model)
+            out = run_incident(body.ticket_id, text, body.model)
+            out["guardrails"] = scan
+            out["hitl"] = guardrails.needs_human(out["answer"]) or scan["hitl"]
+            traces.record("agent", {"ticket_id": body.ticket_id, "model": body.model, "tools": out["tools"]})
             store.append_message(
                 body.ticket_id,
                 Message(
@@ -123,17 +157,18 @@ def chat(body: ChatIn) -> StreamingResponse:
             return
 
         ticket = store.get_ticket(body.ticket_id) or {"id": body.ticket_id}
-        prompt, citations = context_builder(ticket, body.message, recall(body.ticket_id))
+        prompt, citations = context_builder(ticket, text, recall(body.ticket_id))
         system = "You are Nexus Incident Copilot. Answer from the ticket and runbooks."
         acc: list[str] = []
         for chunk in llm.stream_complete(body.model, prompt, system):
             acc.append(chunk)
-            yield "data: " + json.dumps({"delta": chunk, "citations": citations}) + "\n\n"
+            yield "data: " + json.dumps({"delta": chunk, "citations": citations, "guardrails": scan}) + "\n\n"
         answer = "".join(acc)
         store.append_message(
             body.ticket_id,
             Message(role="assistant", content=answer, model=body.model, citations=citations),
         )
+        traces.record("chat", {"ticket_id": body.ticket_id, "model": body.model})
         remember(body.ticket_id, f"A: {answer[:400]}")
         yield "data: [DONE]\n\n"
 

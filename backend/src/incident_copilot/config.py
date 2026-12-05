@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     qdrant_url: str = ""
     cors_origins: str = "http://localhost:5174"
     runbooks_dir: str = ""
+    logfire_token: str = ""
 
 
 settings = Settings()

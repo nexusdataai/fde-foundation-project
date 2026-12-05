@@ -31,19 +31,23 @@ export function App() {
   const [draft, setDraft] = useState("What should I do in the first five minutes?");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [traces, setTraces] = useState<unknown[]>([]);
+  const [evalReport, setEvalReport] = useState<unknown>(null);
   const [health, setHealth] = useState<unknown>(null);
 
   const load = async (id = ticketId) => {
-    const [t, m, msgs, h] = await Promise.all([
+    const [t, m, msgs, h, tr] = await Promise.all([
       api("/v1/tickets"),
       api("/v1/models"),
       api(`/v1/tickets/${id}/messages`),
       api("/health"),
+      api("/v1/traces"),
     ]);
     setTickets(t);
     setModels(m);
     setMessages(msgs);
     setHealth(h);
+    setTraces(tr);
   };
 
   useEffect(() => {
@@ -83,12 +87,18 @@ export function App() {
     }
   };
 
+  const runEvals = async () => {
+    const report = await api("/v1/evals/run?model=" + model, { method: "POST" });
+    setEvalReport(report);
+    setTraces(await api("/v1/traces"));
+  };
+
   return (
     <div className="app">
       <aside className="side">
         <div className="brand">
           <h1>Incident Copilot</h1>
-          <p>Foundation · Chapter 3</p>
+          <p>Foundation · Chapter 4</p>
         </div>
         {tickets.map((t) => (
           <button
@@ -122,6 +132,9 @@ export function App() {
           <label>
             <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> compare both
           </label>
+          <button type="button" onClick={() => void runEvals()}>
+            Run evals
+          </button>
         </div>
         {err ? <div className="err">{err}</div> : null}
         <div className="thread">
@@ -148,6 +161,10 @@ export function App() {
       <aside className="rail">
         <h2>Health</h2>
         <pre>{JSON.stringify(health, null, 2)}</pre>
+        <h2>Eval report</h2>
+        <pre>{evalReport ? JSON.stringify(evalReport, null, 2) : "Run evals to score golden tickets."}</pre>
+        <h2>Traces</h2>
+        <pre>{JSON.stringify(traces.slice(0, 8), null, 2)}</pre>
       </aside>
     </div>
   );

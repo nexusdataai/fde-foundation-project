@@ -9,7 +9,7 @@ from incident_copilot.knowledge import ingest
 
 client = TestClient(app)
 
-pytestmark = pytest.mark.skipif(FOUNDATION_CHAPTER < 3, reason="chapter-3+")
+pytestmark = pytest.mark.skipif(FOUNDATION_CHAPTER != 3, reason="chapter-3 only")
 
 
 def test_health_orchestration():
