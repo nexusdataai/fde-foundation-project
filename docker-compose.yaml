@@ -20,12 +20,6 @@ services:
     ports:
       - "6380:6379"
 
-  qdrant:
-    image: qdrant/qdrant:v1.12.4
-    ports:
-      - "6333:6333"
-      - "6334:6334"
-
   api:
     build:
       context: .
@@ -35,7 +29,7 @@ services:
     environment:
       POSTGRES_DSN: postgresql://copilot:copilot@postgres:5432/copilot
       REDIS_URL: redis://redis:6379/0
-      QDRANT_URL: http://qdrant:6333
+      TOOLS_API_BASE: http://127.0.0.1:8100
       CORS_ORIGINS: http://localhost:5174
     ports:
       - "8100:8100"
@@ -43,8 +37,6 @@ services:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
-      qdrant:
         condition: service_started
 
   web:

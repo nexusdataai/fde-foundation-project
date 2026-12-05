@@ -1,26 +1,24 @@
-"""Chapter 5 acceptance — run on tag chapter-5."""
+"""Chapter 5 acceptance."""
 
-import pytest
 from fastapi.testclient import TestClient
 
-from incident_copilot.app import FOUNDATION_CHAPTER, app
+from incident_copilot.app import app
 from incident_copilot.knowledge import ingest
 
 client = TestClient(app)
 
-pytestmark = pytest.mark.skipif(FOUNDATION_CHAPTER != 5, reason="chapter-5 only")
 
-
-def test_health_full_stack():
+def test_health_full_stack(as_chapter):
+    as_chapter(5)
     ingest()
-    r = client.get("/health")
-    body = r.json()
+    body = client.get("/health").json()
     assert body["chapter"] == 5
-    assert body["orchestration"] == "pydantic-ai"
-    assert "logfire" in body
+    assert body["rag_store"] == "in_memory_lexical"
+    assert body["tool_connectors"] == ["api", "mcp"]
 
 
-def test_traces_endpoint():
+def test_traces_endpoint(as_chapter):
+    as_chapter(5)
     r = client.get("/v1/traces")
     assert r.status_code == 200
     assert isinstance(r.json(), list)

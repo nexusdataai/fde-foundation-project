@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Ticket = {
   id: string;
@@ -8,14 +8,19 @@ type Ticket = {
   assignee: string;
   summary: string;
 };
+type ToolTrace = { tool: string; connection?: string };
 type Msg = {
   role: string;
   content: string;
   model?: string | null;
   citations?: string[];
-  tools?: { tool: string }[];
+  tools?: ToolTrace[];
 };
 type Model = { id: string; label: string; live: boolean };
+type Health = {
+  chapter?: number;
+  tool_connectors?: string[];
+};
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, "") ?? "";
 const api = (path: string, init?: RequestInit) => fetch(`${API_BASE}${path}`, init).then((r) => r.json());
@@ -27,47 +32,67 @@ export function App() {
   const [model, setModel] = useState("claude");
   const [compare, setCompare] = useState(false);
   const [useAgent, setUseAgent] = useState(true);
+  const [toolConnection, setToolConnection] = useState<"api" | "mcp">("api");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [draft, setDraft] = useState("What should I do in the first five minutes?");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [traces, setTraces] = useState<unknown[]>([]);
   const [evalReport, setEvalReport] = useState<unknown>(null);
-  const [health, setHealth] = useState<unknown>(null);
+  const [health, setHealth] = useState<Health | null>(null);
+
+  const chapter = health?.chapter ?? 5;
+  const showAgent = chapter >= 2;
+  const showToolConnectors = chapter >= 3;
+  const showObservability = chapter >= 4;
+
+  const chapterLabel = useMemo(() => `Foundation · Chapter ${chapter}`, [chapter]);
 
   const load = async (id = ticketId) => {
-    const [t, m, msgs, h, tr] = await Promise.all([
+    const [t, m, msgs, h] = await Promise.all([
       api("/v1/tickets"),
       api("/v1/models"),
       api(`/v1/tickets/${id}/messages`),
       api("/health"),
-      api("/v1/traces"),
     ]);
     setTickets(t);
     setModels(m);
     setMessages(msgs);
     setHealth(h);
-    setTraces(tr);
+    if ((h as Health).chapter && (h as Health).chapter! >= 4) {
+      setTraces(await api("/v1/traces"));
+    } else {
+      setTraces([]);
+    }
   };
 
   useEffect(() => {
     void load().catch((e) => setErr(String(e)));
   }, []);
 
+  useEffect(() => {
+    if (chapter === 1) setUseAgent(false);
+    if (chapter >= 2) setUseAgent(true);
+  }, [chapter]);
+
   const send = async () => {
     setBusy(true);
     setErr("");
     try {
+      const body: Record<string, unknown> = {
+        ticket_id: ticketId,
+        message: draft,
+        model,
+        compare,
+        use_agent: showAgent ? useAgent : false,
+      };
+      if (showToolConnectors && useAgent) {
+        body.tool_connection = toolConnection;
+      }
       const res = await fetch(`${API_BASE}/v1/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ticket_id: ticketId,
-          message: draft,
-          model,
-          compare,
-          use_agent: useAgent,
-        }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) throw new Error(`API ${res.status}`);
       const reader = res.body?.getReader();
@@ -98,7 +123,7 @@ export function App() {
       <aside className="side">
         <div className="brand">
           <h1>Incident Copilot</h1>
-          <p>Foundation · Chapter 5</p>
+          <p>{chapterLabel}</p>
         </div>
         {tickets.map((t) => (
           <button
@@ -126,15 +151,29 @@ export function App() {
               </option>
             ))}
           </select>
-          <label>
-            <input type="checkbox" checked={useAgent} onChange={(e) => setUseAgent(e.target.checked)} /> agent (Pydantic AI)
-          </label>
+          {showAgent ? (
+            <label>
+              <input type="checkbox" checked={useAgent} onChange={(e) => setUseAgent(e.target.checked)} /> Pydantic AI
+              agent
+            </label>
+          ) : null}
+          {showToolConnectors && useAgent ? (
+            <label>
+              Tools via{" "}
+              <select value={toolConnection} onChange={(e) => setToolConnection(e.target.value as "api" | "mcp")}>
+                <option value="api">HTTP API</option>
+                <option value="mcp">MCP</option>
+              </select>
+            </label>
+          ) : null}
           <label>
             <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> compare both
           </label>
-          <button type="button" onClick={() => void runEvals()}>
-            Run evals
-          </button>
+          {showObservability ? (
+            <button type="button" onClick={() => void runEvals()}>
+              Run evals
+            </button>
+          ) : null}
         </div>
         {err ? <div className="err">{err}</div> : null}
         <div className="thread">
@@ -145,7 +184,9 @@ export function App() {
                 <div className="meta">citations: {m.citations.join(", ")}</div>
               ) : null}
               {m.tools?.length ? (
-                <div className="meta">tools: {m.tools.map((t) => t.tool).join(", ")}</div>
+                <div className="meta">
+                  tools ({m.tools.map((t) => `${t.tool}${t.connection ? `·${t.connection}` : ""}`).join(", ")})
+                </div>
               ) : null}
               <div className="meta">{m.model || m.role}</div>
             </div>
@@ -161,10 +202,14 @@ export function App() {
       <aside className="rail">
         <h2>Health</h2>
         <pre>{JSON.stringify(health, null, 2)}</pre>
-        <h2>Eval report</h2>
-        <pre>{evalReport ? JSON.stringify(evalReport, null, 2) : "Run evals to score golden tickets."}</pre>
-        <h2>Traces</h2>
-        <pre>{JSON.stringify(traces.slice(0, 8), null, 2)}</pre>
+        {showObservability ? (
+          <>
+            <h2>Eval report</h2>
+            <pre>{evalReport ? JSON.stringify(evalReport, null, 2) : "Run evals to score golden tickets."}</pre>
+            <h2>Traces</h2>
+            <pre>{JSON.stringify(traces.slice(0, 8), null, 2)}</pre>
+          </>
+        ) : null}
       </aside>
     </div>
   );

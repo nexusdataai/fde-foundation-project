@@ -1,4 +1,4 @@
-"""Chapter 2 — chunk runbooks, embed (hash fallback), retrieve from Qdrant or in-memory."""
+"""Chapter 2 — runbook RAG without a vector database (in-memory lexical vectors only)."""
 
 from __future__ import annotations
 
@@ -51,38 +51,11 @@ def ingest() -> int:
                     "vector": _embed(para),
                 }
             )
-    _push_qdrant()
     return len(_CHUNKS)
 
 
 def chunk_count() -> int:
     return len(_CHUNKS)
-
-
-def _push_qdrant() -> None:
-    if not settings.qdrant_url or not _CHUNKS:
-        return
-    try:
-        import httpx
-
-        col = "runbooks"
-        httpx.put(
-            f"{settings.qdrant_url}/collections/{col}",
-            json={"vectors": {"size": DIM, "distance": "Cosine"}},
-            timeout=10,
-        )
-        httpx.put(
-            f"{settings.qdrant_url}/collections/{col}/points",
-            json={
-                "points": [
-                    {"id": i, "vector": c["vector"], "payload": {"source": c["source"], "text": c["text"]}}
-                    for i, c in enumerate(_CHUNKS)
-                ]
-            },
-            timeout=20,
-        )
-    except Exception:
-        pass
 
 
 def retrieve(query: str, k: int = 3) -> list[dict]:
