@@ -20,3 +20,14 @@ def test_ch2_agent_no_tools(as_chapter):
     out = run_rag_agent("INC-1042", "first five minutes", "claude")
     assert out["tools"] == []
     assert out["agent_mode"] == "pydantic-ai-rag"
+
+
+def test_indexing_metadata(as_chapter):
+    as_chapter(2)
+    ingest()
+    from incident_copilot.knowledge import indexing_status
+
+    meta = indexing_status()
+    assert meta["total_chunks"] > 0
+    assert len(meta["documents"]) >= 1
+    assert meta["documents"][0]["source"].endswith(".md")

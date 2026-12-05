@@ -13,7 +13,7 @@ def test_health_full_stack(as_chapter):
     ingest()
     body = client.get("/health").json()
     assert body["chapter"] == 5
-    assert body["rag_store"] == "in_memory_lexical"
+    assert body["rag_store"] in ("postgres_pgvector", "in_memory_lexical")
     assert body["tool_connectors"] == ["api", "mcp"]
 
 

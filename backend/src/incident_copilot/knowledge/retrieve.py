@@ -1,4 +1,4 @@
-"""Chapter 2 — runbook RAG without a vector database (in-memory lexical vectors only)."""
+"""Chapter 2 — runbook RAG backed by Postgres pgvector (in-memory fallback offline)."""
 
 from __future__ import annotations
 
@@ -6,11 +6,14 @@ import hashlib
 import math
 import re
 from pathlib import Path
+from typing import Any
 
 from incident_copilot.config import settings
+from incident_copilot.data import pgvector
 
 DIM = 64
 _CHUNKS: list[dict] = []
+_LAST_INDEX: dict[str, Any] = {"store": "unknown", "documents": [], "total_chunks": 0}
 
 
 def _runbooks_dir() -> Path:
@@ -21,27 +24,20 @@ def _runbooks_dir() -> Path:
 
 
 def _embed(text: str) -> list[float]:
-    vec = [0.0] * DIM
-    for tok in re.findall(r"[a-z0-9]+", text.lower()):
-        h = int(hashlib.sha256(tok.encode()).hexdigest(), 16)
-        vec[h % DIM] += 1.0
-    n = math.sqrt(sum(x * x for x in vec)) or 1.0
-    return [x / n for x in vec]
+    return pgvector.embed(text)
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
     return sum(x * y for x, y in zip(a, b, strict=True))
 
 
-def ingest() -> int:
+def _ingest_memory(root: Path) -> int:
     global _CHUNKS
     _CHUNKS = []
-    root = _runbooks_dir()
-    if not root.exists():
-        return 0
     for path in sorted(root.glob("*.md")):
         text = path.read_text(encoding="utf-8")
         paras = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+        digest = hashlib.sha256(text.encode()).hexdigest()
         for i, para in enumerate(paras):
             _CHUNKS.append(
                 {
@@ -51,14 +47,57 @@ def ingest() -> int:
                     "vector": _embed(para),
                 }
             )
+        _LAST_INDEX["documents"].append(
+            {"source": path.name, "sha256": digest[:12] + "…", "chunks": len(paras)}
+        )
     return len(_CHUNKS)
 
 
+def ingest() -> int:
+    global _LAST_INDEX
+    root = _runbooks_dir()
+    _LAST_INDEX = {"store": "in_memory_lexical", "documents": [], "total_chunks": 0}
+    if not root.exists():
+        return 0
+
+    if settings.postgres_dsn and pgvector.ensure_schema():
+        count, docs = pgvector.index_runbooks(root)
+        if count > 0 or docs:
+            _LAST_INDEX = {
+                "store": "postgres_pgvector",
+                "documents": docs,
+                "total_chunks": count,
+            }
+            return count
+
+    total = _ingest_memory(root)
+    _LAST_INDEX["total_chunks"] = total
+    return total
+
+
+def indexing_status() -> dict[str, Any]:
+    store = _LAST_INDEX.get("store", "unknown")
+    docs = _LAST_INDEX.get("documents") or []
+    total = _LAST_INDEX.get("total_chunks", 0)
+    if store == "postgres_pgvector":
+        total = pgvector.chunk_count_db() or total
+        docs = pgvector.list_documents() or docs
+    return {"store": store, "documents": docs, "total_chunks": total}
+
+
 def chunk_count() -> int:
+    if _LAST_INDEX.get("store") == "postgres_pgvector":
+        n = pgvector.chunk_count_db()
+        if n:
+            return n
     return len(_CHUNKS)
 
 
 def retrieve(query: str, k: int = 3) -> list[dict]:
+    if _LAST_INDEX.get("store") == "postgres_pgvector" and pgvector.ready():
+        hits = pgvector.retrieve_db(query, k)
+        if hits:
+            return hits
     if not _CHUNKS:
         ingest()
     q = _embed(query)

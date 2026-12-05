@@ -40,9 +40,15 @@ export function App() {
   const [traces, setTraces] = useState<unknown[]>([]);
   const [evalReport, setEvalReport] = useState<unknown>(null);
   const [health, setHealth] = useState<Health | null>(null);
+  const [knowledgeIndex, setKnowledgeIndex] = useState<{
+    store?: string;
+    documents?: { source: string; chunks: number; sha256?: string; indexed_at?: string }[];
+    total_chunks?: number;
+  } | null>(null);
 
   const chapter = health?.chapter ?? 5;
   const showAgent = chapter >= 2;
+  const showKnowledge = chapter >= 2;
   const showToolConnectors = chapter >= 3;
   const showObservability = chapter >= 4;
 
@@ -59,11 +65,22 @@ export function App() {
     setModels(m);
     setMessages(msgs);
     setHealth(h);
-    if ((h as Health).chapter && (h as Health).chapter! >= 4) {
+    const ch = (h as Health).chapter ?? 1;
+    if (ch >= 4) {
       setTraces(await api("/v1/traces"));
     } else {
       setTraces([]);
     }
+    if (ch >= 2) {
+      setKnowledgeIndex(await api("/v1/knowledge/index"));
+    } else {
+      setKnowledgeIndex(null);
+    }
+  };
+
+  const reindex = async () => {
+    setKnowledgeIndex(await api("/v1/knowledge/reindex", { method: "POST" }));
+    await load(ticketId);
   };
 
   useEffect(() => {
@@ -169,6 +186,11 @@ export function App() {
           <label>
             <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> compare both
           </label>
+          {showKnowledge ? (
+            <button type="button" onClick={() => void reindex()}>
+              Reindex runbooks
+            </button>
+          ) : null}
           {showObservability ? (
             <button type="button" onClick={() => void runEvals()}>
               Run evals
@@ -202,6 +224,12 @@ export function App() {
       <aside className="rail">
         <h2>Health</h2>
         <pre>{JSON.stringify(health, null, 2)}</pre>
+        {showKnowledge ? (
+          <>
+            <h2>Document index</h2>
+            <pre>{JSON.stringify(knowledgeIndex, null, 2)}</pre>
+          </>
+        ) : null}
         {showObservability ? (
           <>
             <h2>Eval report</h2>

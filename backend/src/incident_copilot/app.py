@@ -15,7 +15,8 @@ from incident_copilot.agents.incident import run_rag_agent, run_tool_agent
 from incident_copilot.chapter_gate import at_least, chapter
 from incident_copilot.config import settings
 from incident_copilot.data.memory import recall, remember
-from incident_copilot.knowledge import context_builder, ingest
+from incident_copilot.data import pgvector as pgvector_store
+from incident_copilot.knowledge import context_builder, indexing_status, ingest
 from incident_copilot.knowledge.retrieve import chunk_count
 from incident_copilot.observability import evals, guardrails, traces
 from incident_copilot.observability.logfire_setup import setup_logfire
@@ -68,7 +69,8 @@ def health() -> dict[str, Any]:
         "runbooks": chunk_count(),
         "postgres": store.postgres_ready(),
         "redis": bool(settings.redis_url),
-        "rag_store": "in_memory_lexical",
+        "rag_store": indexing_status().get("store", "unknown"),
+        "pgvector": pgvector_store.ready(),
         "orchestration": "pydantic-ai" if ch >= 2 else "direct-llm",
     }
     if ch >= 3:
@@ -91,6 +93,21 @@ def messages(ticket_id: str) -> list[dict[str, Any]]:
 @app.get("/v1/models")
 def models() -> list[dict[str, Any]]:
     return llm.list_models()
+
+
+@app.get("/v1/knowledge/index")
+def knowledge_index() -> dict[str, Any]:
+    if chapter() < 2:
+        return {"store": "n/a", "documents": [], "total_chunks": 0}
+    return indexing_status()
+
+
+@app.post("/v1/knowledge/reindex")
+def knowledge_reindex() -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "knowledge indexing from chapter-2 tag"}
+    n = ingest()
+    return {"indexed_chunks": n, **indexing_status()}
 
 
 @app.get("/v1/tools")

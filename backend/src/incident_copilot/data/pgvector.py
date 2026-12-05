@@ -1,0 +1,211 @@
+"""Postgres + pgvector runbook index (external RAG store)."""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator
+
+from incident_copilot.config import settings
+
+DIM = 64
+
+
+def embed(text: str) -> list[float]:
+    vec = [0.0] * DIM
+    for tok in re.findall(r"[a-z0-9]+", text.lower()):
+        h = int(hashlib.sha256(tok.encode()).hexdigest(), 16)
+        vec[h % DIM] += 1.0
+    n = math.sqrt(sum(x * x for x in vec)) or 1.0
+    return [x / n for x in vec]
+
+
+def _conn():
+    if not settings.postgres_dsn:
+        return None
+    try:
+        import psycopg
+
+        conn = psycopg.connect(settings.postgres_dsn)
+        try:
+            from pgvector.psycopg import register_vector
+
+            register_vector(conn)
+        except ImportError:
+            pass
+        return conn
+    except Exception:
+        return None
+
+
+@contextmanager
+def connection() -> Iterator[Any]:
+    conn = _conn()
+    if conn is None:
+        yield None
+        return
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def ready() -> bool:
+    with connection() as conn:
+        if conn is None:
+            return False
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1 FROM pg_extension WHERE extname = 'vector'")
+                return cur.fetchone() is not None
+        except Exception:
+            return False
+
+
+def ensure_schema() -> bool:
+    with connection() as conn:
+        if conn is None:
+            return False
+        with conn.cursor() as cur:
+            cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS runbook_documents (
+                    source TEXT PRIMARY KEY,
+                    sha256 TEXT NOT NULL,
+                    chunk_count INT NOT NULL DEFAULT 0,
+                    indexed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+                """
+            )
+            cur.execute(
+                f"""
+                CREATE TABLE IF NOT EXISTS runbook_chunks (
+                    id SERIAL PRIMARY KEY,
+                    source TEXT NOT NULL,
+                    chunk_index INT NOT NULL,
+                    body TEXT NOT NULL,
+                    embedding vector({DIM}) NOT NULL,
+                    UNIQUE (source, chunk_index)
+                )
+                """
+            )
+            try:
+                cur.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS runbook_chunks_embedding_idx
+                    ON runbook_chunks USING hnsw (embedding vector_cosine_ops)
+                    """
+                )
+            except Exception:
+                pass
+        return True
+
+
+def index_runbooks(root: Path) -> tuple[int, list[dict[str, Any]]]:
+    """Chunk markdown runbooks, embed, and upsert into pgvector. Returns chunk count + doc rows."""
+    if not ensure_schema():
+        return 0, []
+    documents: list[dict[str, Any]] = []
+    total_chunks = 0
+    with connection() as conn:
+        if conn is None:
+            return 0, []
+        for path in sorted(root.glob("*.md")):
+            text = path.read_text(encoding="utf-8")
+            digest = hashlib.sha256(text.encode()).hexdigest()
+            paras = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+            with conn.cursor() as cur:
+                cur.execute(
+                    "DELETE FROM runbook_chunks WHERE source = %s",
+                    (path.name,),
+                )
+                for i, para in enumerate(paras):
+                    vec = embed(para)
+                    cur.execute(
+                        """
+                        INSERT INTO runbook_chunks (source, chunk_index, body, embedding)
+                        VALUES (%s, %s, %s, %s)
+                        ON CONFLICT (source, chunk_index) DO UPDATE
+                          SET body = EXCLUDED.body, embedding = EXCLUDED.embedding
+                        """,
+                        (path.name, i, para, vec),
+                    )
+                cur.execute(
+                    """
+                    INSERT INTO runbook_documents (source, sha256, chunk_count, indexed_at)
+                    VALUES (%s, %s, %s, NOW())
+                    ON CONFLICT (source) DO UPDATE SET
+                      sha256 = EXCLUDED.sha256,
+                      chunk_count = EXCLUDED.chunk_count,
+                      indexed_at = NOW()
+                    """,
+                    (path.name, digest, len(paras)),
+                )
+            documents.append(
+                {
+                    "source": path.name,
+                    "sha256": digest[:12] + "…",
+                    "chunks": len(paras),
+                }
+            )
+            total_chunks += len(paras)
+    return total_chunks, documents
+
+
+def chunk_count_db() -> int:
+    with connection() as conn:
+        if conn is None:
+            return 0
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM runbook_chunks")
+            row = cur.fetchone()
+            return int(row[0]) if row else 0
+
+
+def list_documents() -> list[dict[str, Any]]:
+    with connection() as conn:
+        if conn is None:
+            return []
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT source, chunk_count, indexed_at::text, left(sha256, 12) AS sha_prefix
+                FROM runbook_documents ORDER BY source
+                """
+            )
+            rows = cur.fetchall()
+            return [
+                {
+                    "source": r[0],
+                    "chunks": r[1],
+                    "indexed_at": r[2],
+                    "sha256": f"{r[3]}…",
+                }
+                for r in rows
+            ]
+
+
+def retrieve_db(query: str, k: int = 3) -> list[dict]:
+    q = embed(query)
+    with connection() as conn:
+        if conn is None:
+            return []
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT source, body
+                FROM runbook_chunks
+                ORDER BY embedding <=> %s::vector
+                LIMIT %s
+                """,
+                (q, k),
+            )
+            return [{"source": row[0], "text": row[1]} for row in cur.fetchall()]

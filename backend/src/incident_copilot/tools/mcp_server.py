@@ -32,7 +32,7 @@ def get_mcp_server() -> Any:
 
     @mcp.tool
     def query_runbooks(query: str) -> dict[str, Any]:
-        """Retrieve runbook chunks (non-vector RAG corpus)."""
+        """Retrieve runbook chunks from pgvector-backed RAG."""
         return core.query_runbooks(query)
 
     @mcp.tool
