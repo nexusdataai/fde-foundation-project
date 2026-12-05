@@ -1,0 +1,23 @@
+[project]
+name = "incident-copilot"
+version = "0.1.0"
+description = "Nexus Incident Copilot — Foundation course lab"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "pydantic-settings>=2.6",
+  "httpx>=0.27",
+  "psycopg[binary]>=3.2",
+  "redis>=5.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

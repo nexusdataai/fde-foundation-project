@@ -1,0 +1,45 @@
+:root {
+  --ink: #0f2b25;
+  --cream: #f6f1e6;
+  --card: #fffdf8;
+  --muted: #5c6b66;
+  --line: #d9d0bf;
+  --marker: #e7b70a;
+  --pine: #1d4a40;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  background: var(--cream);
+  color: var(--ink);
+}
+.app { display: grid; grid-template-columns: 280px 1fr 300px; height: 100%; }
+.side, .rail { border-right: 1px solid var(--line); background: var(--card); overflow: auto; }
+.rail { border-right: none; border-left: 1px solid var(--line); }
+.brand { padding: 20px 18px 8px; }
+.brand h1 { font-size: 1.1rem; margin: 0; }
+.brand p { margin: 6px 0 0; color: var(--muted); font-size: 0.82rem; }
+.ticket {
+  display: block; width: calc(100% - 20px); margin: 8px 10px; text-align: left;
+  border: 1px solid var(--line); background: var(--cream); border-radius: 12px; padding: 12px; cursor: pointer;
+}
+.ticket.is-on { border-color: var(--pine); background: #eef6f3; }
+.ticket b { display: block; }
+.ticket small { color: var(--muted); }
+.main { display: flex; flex-direction: column; min-width: 0; }
+.bar { display: flex; gap: 10px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+select, button, textarea {
+  font: inherit; border-radius: 10px; border: 1.5px solid var(--line); padding: 8px 10px; background: #fff;
+}
+button.primary { background: var(--marker); border-color: #c9a008; font-weight: 600; cursor: pointer; }
+.thread { flex: 1; overflow: auto; padding: 18px; display: grid; gap: 12px; }
+.bubble { max-width: 720px; padding: 12px 14px; border-radius: 14px; white-space: pre-wrap; line-height: 1.45; }
+.bubble.user { background: var(--pine); color: #fff; margin-left: auto; }
+.bubble.assistant { background: #fff; border: 1px solid var(--line); }
+.meta { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+.composer { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 14px; border-top: 1px solid var(--line); }
+textarea { min-height: 72px; resize: vertical; }
+.rail h2 { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; margin: 18px 16px 8px; color: var(--muted); }
+pre { margin: 0 16px 16px; padding: 10px; background: var(--cream); border-radius: 10px; overflow: auto; font-size: 0.75rem; }
+.err { color: #9b1c1c; padding: 8px 18px; }

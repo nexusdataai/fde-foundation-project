@@ -1,0 +1,20 @@
+[
+  {
+    "id": "g1",
+    "ticket_id": "INC-1042",
+    "question": "What should I do in the first five minutes for this 5xx spike?",
+    "must_include": ["gateway", "scale"]
+  },
+  {
+    "id": "g2",
+    "ticket_id": "INC-1048",
+    "question": "Why is checkout-worker restarting?",
+    "must_include": ["memory"]
+  },
+  {
+    "id": "g3",
+    "ticket_id": "INC-1051",
+    "question": "Who owns SSO timeouts and should we fail open for customers?",
+    "must_include": ["identity"]
+  }
+]
