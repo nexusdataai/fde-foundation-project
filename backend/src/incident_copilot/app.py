@@ -11,11 +11,13 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from incident_copilot import llm, store
+from incident_copilot.agents.incident import run_incident
 from incident_copilot.config import settings
 from incident_copilot.data.memory import recall, remember
 from incident_copilot.knowledge import context_builder, ingest
 from incident_copilot.knowledge.retrieve import chunk_count
 from incident_copilot.store import Message
+from incident_copilot.tools.mcp import list_tools
 from incident_copilot.version import git_ref
 
 app = FastAPI(title="Nexus Incident Copilot", version="0.1.0")
@@ -28,7 +30,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-FOUNDATION_CHAPTER = 2
+FOUNDATION_CHAPTER = 3
 
 
 class ChatIn(BaseModel):
@@ -36,6 +38,7 @@ class ChatIn(BaseModel):
     message: str
     model: str = "claude"
     compare: bool = False
+    use_agent: bool = True
 
 
 @app.on_event("startup")
@@ -54,6 +57,7 @@ def health() -> dict[str, Any]:
         "postgres": store.postgres_ready(),
         "redis": bool(settings.redis_url),
         "qdrant": bool(settings.qdrant_url),
+        "orchestration": "pydantic-ai",
     }
 
 
@@ -72,9 +76,16 @@ def models() -> list[dict[str, Any]]:
     return llm.list_models()
 
 
-def _plain_prompt(ticket_id: str, user_text: str) -> tuple[str, list[str]]:
+@app.get("/v1/tools")
+def tools() -> list[dict[str, str]]:
+    return list_tools()
+
+
+def _plain(model: str, ticket_id: str, text: str) -> dict[str, Any]:
     ticket = store.get_ticket(ticket_id) or {"id": ticket_id, "title": "", "summary": ""}
-    return context_builder(ticket, user_text, recall(ticket_id))
+    prompt, citations = context_builder(ticket, text, recall(ticket_id))
+    answer = llm.complete(model, prompt, "You are Nexus Incident Copilot. Answer from the ticket and runbooks.")
+    return {"answer": answer, "citations": citations, "tools": []}
 
 
 @app.post("/v1/chat")
@@ -83,27 +94,37 @@ def chat(body: ChatIn) -> StreamingResponse:
     remember(body.ticket_id, f"user: {body.message}")
 
     def gen():
-        system = "You are Nexus Incident Copilot. Answer from the ticket and runbooks."
-
         if body.compare:
-
-            def answer(model: str) -> dict[str, Any]:
-                prompt, citations = _plain_prompt(body.ticket_id, body.message)
-                text = llm.complete(model, prompt, system)
-                return {"answer": text, "citations": citations, "tools": []}
-
-            claude = answer("claude")
-            gpt = answer("gpt")
-            combined = claude["answer"] + "\n\n---\n\n" + gpt["answer"]
+            a = run_incident(body.ticket_id, body.message, "claude") if body.use_agent else _plain("claude", body.ticket_id, body.message)
+            b = run_incident(body.ticket_id, body.message, "gpt") if body.use_agent else _plain("gpt", body.ticket_id, body.message)
+            payload = {"compare": True, "claude": a, "gpt": b}
             store.append_message(
                 body.ticket_id,
-                Message(role="assistant", content=combined, model="compare"),
+                Message(role="assistant", content=a["answer"] + "\n\n---\n\n" + b["answer"], model="compare"),
             )
-            yield "data: " + json.dumps({"compare": True, "claude": claude, "gpt": gpt}) + "\n\n"
+            yield "data: " + json.dumps(payload) + "\n\n"
             yield "data: [DONE]\n\n"
             return
 
-        prompt, citations = _plain_prompt(body.ticket_id, body.message)
+        if body.use_agent:
+            out = run_incident(body.ticket_id, body.message, body.model)
+            store.append_message(
+                body.ticket_id,
+                Message(
+                    role="assistant",
+                    content=out["answer"],
+                    model=body.model,
+                    citations=out["citations"],
+                    tools=out["tools"],
+                ),
+            )
+            yield "data: " + json.dumps(out) + "\n\n"
+            yield "data: [DONE]\n\n"
+            return
+
+        ticket = store.get_ticket(body.ticket_id) or {"id": body.ticket_id}
+        prompt, citations = context_builder(ticket, body.message, recall(body.ticket_id))
+        system = "You are Nexus Incident Copilot. Answer from the ticket and runbooks."
         acc: list[str] = []
         for chunk in llm.stream_complete(body.model, prompt, system):
             acc.append(chunk)

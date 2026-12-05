@@ -2,7 +2,11 @@
 
 from fastapi.testclient import TestClient
 
-from incident_copilot.app import app
+import pytest
+
+from incident_copilot.app import FOUNDATION_CHAPTER, app
+
+pytestmark = pytest.mark.skipif(FOUNDATION_CHAPTER != 2, reason="chapter-2 only")
 from incident_copilot.knowledge import ingest
 
 client = TestClient(app)

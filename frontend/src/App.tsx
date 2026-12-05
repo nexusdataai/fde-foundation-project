@@ -13,6 +13,7 @@ type Msg = {
   content: string;
   model?: string | null;
   citations?: string[];
+  tools?: { tool: string }[];
 };
 type Model = { id: string; label: string; live: boolean };
 
@@ -25,6 +26,7 @@ export function App() {
   const [ticketId, setTicketId] = useState("INC-1042");
   const [model, setModel] = useState("claude");
   const [compare, setCompare] = useState(false);
+  const [useAgent, setUseAgent] = useState(true);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [draft, setDraft] = useState("What should I do in the first five minutes?");
   const [busy, setBusy] = useState(false);
@@ -60,6 +62,7 @@ export function App() {
           message: draft,
           model,
           compare,
+          use_agent: useAgent,
         }),
       });
       if (!res.ok) throw new Error(`API ${res.status}`);
@@ -85,7 +88,7 @@ export function App() {
       <aside className="side">
         <div className="brand">
           <h1>Incident Copilot</h1>
-          <p>Foundation · Chapter 2</p>
+          <p>Foundation · Chapter 3</p>
         </div>
         {tickets.map((t) => (
           <button
@@ -114,6 +117,9 @@ export function App() {
             ))}
           </select>
           <label>
+            <input type="checkbox" checked={useAgent} onChange={(e) => setUseAgent(e.target.checked)} /> agent (Pydantic AI)
+          </label>
+          <label>
             <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> compare both
           </label>
         </div>
@@ -124,6 +130,9 @@ export function App() {
               {m.content}
               {m.citations?.length ? (
                 <div className="meta">citations: {m.citations.join(", ")}</div>
+              ) : null}
+              {m.tools?.length ? (
+                <div className="meta">tools: {m.tools.map((t) => t.tool).join(", ")}</div>
               ) : null}
               <div className="meta">{m.model || m.role}</div>
             </div>
