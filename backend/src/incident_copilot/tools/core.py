@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from incident_copilot import store
+from incident_copilot.chapter_gate import at_least
 from incident_copilot.knowledge import retrieve
 
 USERS = {
@@ -37,6 +38,17 @@ def create_change_request(ticket_id: str, summary: str) -> dict[str, Any]:
 
 
 def call_named(name: str, **kwargs: Any) -> Any:
+    ticket_id = str(kwargs.get("ticket_id") or "INC-0000")
+    if at_least(4):
+        from incident_copilot.tools import safety
+
+        gate = safety.validate_tool_call(name, dict(kwargs), ticket_id=ticket_id, actor="oncall")
+        if not gate.get("ok"):
+            return {
+                "error": gate.get("error", "safety_blocked"),
+                "safety": {k: v for k, v in gate.items() if k not in ("ok", "args")},
+            }
+        kwargs = gate["args"] or kwargs
     fns = {
         "lookup_user": lookup_user,
         "get_process_info": get_process_info,

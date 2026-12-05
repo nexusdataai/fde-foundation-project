@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from incident_copilot import llm, store
+from incident_copilot.agents import prompts
 from incident_copilot.agents.incident import run_rag_agent, run_tool_agent
 from incident_copilot.chapter_gate import at_least, chapter
 from incident_copilot.config import settings
@@ -18,6 +19,7 @@ from incident_copilot.data.memory import recall, remember
 from incident_copilot.data import pgvector as pgvector_store
 from incident_copilot.knowledge import context_builder, indexing_status, ingest
 from incident_copilot.knowledge.retrieve import chunk_count
+from incident_copilot.business import rules as business_rules
 from incident_copilot.observability import evals, guardrails, traces
 from incident_copilot.observability.logfire_setup import setup_logfire
 from incident_copilot.store import Message
@@ -95,6 +97,55 @@ def models() -> list[dict[str, Any]]:
     return llm.list_models()
 
 
+@app.get("/v1/prompt/template")
+def prompt_template(
+    ticket_id: str = "INC-1042",
+    message: str = "What should I check in the first five minutes?",
+) -> dict[str, Any]:
+    """Chapter 1 teaching prompt — Role, Context, Domain, Few-shot, Behavior."""
+    ticket = store.get_ticket(ticket_id) or {"id": ticket_id}
+    return prompts.ch1_prompt_preview(ticket, message)
+
+
+@app.get("/v1/guarantees/summary")
+def guarantees_summary() -> dict[str, Any]:
+    if chapter() < 4:
+        return {"error": "code guarantees from chapter-4 tag"}
+    return {
+        "prompt": {
+            "chapter": 1,
+            "path": "agents/prompts.py",
+            "elements": ["role", "context", "domain_knowledge", "few_shot_examples", "behavior"],
+        },
+        "code_guarantees": {
+            "safety": {
+                "modules": ["observability/guardrails.py", "tools/safety.py"],
+                "covers": [
+                    "prompt-injection and PII on user text",
+                    "tool allow-lists and actor scopes",
+                    "rate limits",
+                    "human approval on risky changes",
+                ],
+            },
+            "schema": {
+                "module": "observability/schemas.py",
+                "covers": ["Pydantic tool args", "one repair pass", "fail closed"],
+            },
+            "determinism": {
+                "module": "business/rules.py",
+                "covers": ["escalation targets", "change cost table", "approve permissions"],
+            },
+        },
+    }
+
+
+@app.get("/v1/business/change-policy")
+def change_policy(ticket_id: str, summary: str = "rollback api-gateway") -> dict[str, Any]:
+    if chapter() < 4:
+        return {"error": "change policy from chapter-4 tag"}
+    return business_rules.change_policy(ticket_id, summary)
+
+
 @app.get("/v1/knowledge/index")
 def knowledge_index() -> dict[str, Any]:
     if chapter() < 2:
@@ -144,11 +195,9 @@ def _plain_stream(model: str, ticket_id: str, text: str, scan: dict) -> Any:
         prompt, citations = context_builder(ticket, text, recall(ticket_id))
         system = "You are Nexus Incident Copilot. Answer from the ticket and runbooks."
     else:
-        title = ticket.get("title", ticket_id)
-        summary = ticket.get("summary", "")
-        prompt = f"Ticket: {ticket_id}\nTitle: {title}\nSummary: {summary}\n\nOperator question:\n{text}"
+        prompt = prompts.ch1_user_prompt(ticket, text)
         citations = []
-        system = "You are Nexus Incident Copilot. Answer from the ticket context only."
+        system = prompts.ch1_system_prompt()
     acc: list[str] = []
     for chunk in llm.stream_complete(model, prompt, system):
         acc.append(chunk)
@@ -207,9 +256,9 @@ def chat(body: ChatIn) -> StreamingResponse:
                         prompt, citations = context_builder(ticket, text, recall(body.ticket_id))
                         sys_msg = "You are Nexus Incident Copilot."
                     else:
-                        prompt = text
+                        prompt = prompts.ch1_user_prompt(ticket, text)
                         citations = []
-                        sys_msg = "You are Nexus Incident Copilot."
+                        sys_msg = prompts.ch1_system_prompt()
                     ans = llm.complete(model, prompt, sys_msg)
                     return {"answer": ans, "citations": citations, "tools": []}
 

@@ -1,4 +1,10 @@
-"""Chapter 4 — injection, PII, low-confidence HITL."""
+"""Chapter 4 — Safety layer on natural language (before the model).
+
+Pairs with:
+- ``tools.safety`` — auth scopes, tool allow-lists, arg validation, rate limits, HITL on changes
+- ``observability.schemas`` — Pydantic validate / repair / fail-closed on tool args
+- ``business.rules`` — deterministic pricing, permissions, escalation (not LLM math)
+"""
 
 from __future__ import annotations
 

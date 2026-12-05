@@ -25,3 +25,14 @@ def test_chat_stream_no_citations(as_chapter):
     )
     assert r.status_code == 200
     assert "delta" in r.text or "[DONE]" in r.text
+
+
+def test_ch1_prompt_template(as_chapter):
+    as_chapter(1)
+    r = client.get("/v1/prompt/template", params={"ticket_id": "INC-1042"})
+    body = r.json()
+    assert r.status_code == 200
+    keys = [s["key"] for s in body["structure"]]
+    assert keys == ["role", "context", "domain_knowledge", "few_shot_examples", "behavior"]
+    assert "SEV" in body["system"]
+    assert "INC-1042" in body["user"]

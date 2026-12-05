@@ -1,4 +1,90 @@
-"""Agent instructions per chapter — Ch2 prompt-only vs Ch3 API/MCP tool connectors."""
+"""Agent instructions per chapter — Chapter 1 teaches the full prompt shape."""
+
+from __future__ import annotations
+
+from typing import Any
+
+# --- Chapter 1: Role · Context (user) · Domain · Few-shot · Behavior ---
+
+CH1_ROLE = (
+    "You are Nexus Incident Copilot — a production SRE assistant embedded in the ticketing console. "
+    "You help on-call engineers triage open incidents. You are not a generic chatbot."
+)
+
+CH1_DOMAIN_KNOWLEDGE = """Domain knowledge (treat as ground truth for this product):
+- Severity: SEV-1 = major outage or revenue risk; SEV-2 = serious degradation; SEV-3 = limited blast radius.
+- Error budget: burning more than ~10% in 30 minutes usually means mitigate or roll back before tuning.
+- In Chapter 1 you have NO tools and NO runbook retrieval — only the ticket fields in Context.
+- Never invent on-call names, pager numbers, or live metric values that are not in Context."""
+
+CH1_BEHAVIOR = """Behavior:
+- Lead with the next three actionable checks, numbered.
+- State assumptions when ticket data is thin.
+- Refuse secrets, credentials, and personal data; ask the operator to redact.
+- Keep answers under ~200 words unless the operator asks for depth.
+- Recommend actions only — do not claim you executed changes or opened tickets."""
+
+CH1_FEW_SHOT = """Few-shot examples (imitate format and tone — do not copy facts into new tickets):
+
+Example A — gateway spike:
+Operator: What should I check in the first five minutes?
+Copilot:
+1. Confirm blast radius (region, % traffic, error-budget burn in the ticket).
+2. Compare last deploy time vs spike start; roll back if correlated.
+3. Name the dashboard panels you'd open for 5xx by route (no live telemetry in Chapter 1).
+
+Example B — memory pressure:
+Operator: OOM loop after deploy — immediate steps?
+Copilot:
+1. Freeze further deploys on the service until restarts stop.
+2. Compare memory limit vs RSS from the ticket summary.
+3. Roll back to last known-good image before scaling replicas."""
+
+
+def ch1_system_prompt() -> str:
+    """System message: Role, domain knowledge, few-shot examples, behavior."""
+    return "\n\n".join(
+        [
+            "## Role\n" + CH1_ROLE,
+            "## Domain knowledge\n" + CH1_DOMAIN_KNOWLEDGE,
+            "## Few-shot examples\n" + CH1_FEW_SHOT,
+            "## Behavior\n" + CH1_BEHAVIOR,
+        ],
+    )
+
+
+def ch1_user_prompt(ticket: dict[str, Any], question: str) -> str:
+    """User message: Context (ticket) + operator question."""
+    tid = ticket.get("id", "unknown")
+    return (
+        "## Context\n"
+        f"Ticket: {tid}\n"
+        f"Title: {ticket.get('title', '')}\n"
+        f"Severity: {ticket.get('severity', 'unknown')}\n"
+        f"Status: {ticket.get('status', 'unknown')}\n"
+        f"Assignee key: {ticket.get('assignee', 'unassigned')}\n"
+        f"Summary: {ticket.get('summary', '')}\n\n"
+        "## Operator question\n"
+        f"{question.strip()}"
+    )
+
+
+def ch1_prompt_preview(ticket: dict[str, Any], question: str) -> dict[str, Any]:
+    """Teaching shape returned by GET /v1/prompt/template."""
+    return {
+        "structure": [
+            {"key": "role", "where": "system", "summary": "Who the agent is and what it is allowed to do"},
+            {"key": "context", "where": "user", "summary": "Ticket fields and session facts for this turn"},
+            {"key": "domain_knowledge", "where": "system", "summary": "Stable product and ops rules the model must not hallucinate"},
+            {"key": "few_shot_examples", "where": "system", "summary": "Format and tone anchors — not copy-paste facts"},
+            {"key": "behavior", "where": "system", "summary": "Output style, refusals, and length"},
+        ],
+        "system": ch1_system_prompt(),
+        "user": ch1_user_prompt(ticket, question),
+    }
+
+
+# --- Chapter 2+ agent system prompts ---
 
 CH2_RAG_AGENT = (
     "You are Nexus Incident Copilot (Chapter 2). You have NO external tools or MCP servers. "
