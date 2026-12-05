@@ -98,7 +98,7 @@ export function App() {
       <aside className="side">
         <div className="brand">
           <h1>Incident Copilot</h1>
-          <p>Foundation · Chapter 4</p>
+          <p>Foundation · Chapter 5</p>
         </div>
         {tickets.map((t) => (
           <button

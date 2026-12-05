@@ -28,6 +28,12 @@ spec:
               value: /app/data/runbooks
           readinessProbe:
             httpGet: { path: /health, port: 8100 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8100 }
+            initialDelaySeconds: 15
+            periodSeconds: 20
 ---
 apiVersion: v1
 kind: Service
