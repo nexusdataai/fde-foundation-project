@@ -85,7 +85,7 @@ export function App() {
       <aside className="side">
         <div className="brand">
           <h1>Incident Copilot</h1>
-          <p>Foundation · Chapter 1</p>
+          <p>Foundation · Chapter 2</p>
         </div>
         {tickets.map((t) => (
           <button
@@ -122,6 +122,9 @@ export function App() {
           {messages.map((m, i) => (
             <div className={`bubble ${m.role}`} key={i}>
               {m.content}
+              {m.citations?.length ? (
+                <div className="meta">citations: {m.citations.join(", ")}</div>
+              ) : null}
               <div className="meta">{m.model || m.role}</div>
             </div>
           ))}

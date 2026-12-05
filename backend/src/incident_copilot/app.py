@@ -1,4 +1,4 @@
-"""Chapter 1 — models + frontend path only (tag chapter-1)."""
+"""Foundation Incident Copilot — cumulative chapters via git tags."""
 
 from __future__ import annotations
 
@@ -12,6 +12,9 @@ from pydantic import BaseModel
 
 from incident_copilot import llm, store
 from incident_copilot.config import settings
+from incident_copilot.data.memory import recall, remember
+from incident_copilot.knowledge import context_builder, ingest
+from incident_copilot.knowledge.retrieve import chunk_count
 from incident_copilot.store import Message
 from incident_copilot.version import git_ref
 
@@ -25,7 +28,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-FOUNDATION_CHAPTER = 1
+FOUNDATION_CHAPTER = 2
 
 
 class ChatIn(BaseModel):
@@ -35,15 +38,9 @@ class ChatIn(BaseModel):
     compare: bool = False
 
 
-def _ticket_prompt(ticket_id: str, user_text: str) -> tuple[str, list[str]]:
-    ticket = store.get_ticket(ticket_id) or {}
-    title = ticket.get("title", ticket_id)
-    summary = ticket.get("summary", "")
-    prompt = (
-        f"Ticket: {ticket_id}\nTitle: {title}\nSummary: {summary}\n\n"
-        f"Operator question:\n{user_text}"
-    )
-    return prompt, []
+@app.on_event("startup")
+def _startup() -> None:
+    ingest()
 
 
 @app.get("/health")
@@ -53,6 +50,10 @@ def health() -> dict[str, Any]:
         "chapter": FOUNDATION_CHAPTER,
         "git_ref": git_ref(),
         "models": llm.list_models(),
+        "runbooks": chunk_count(),
+        "postgres": store.postgres_ready(),
+        "redis": bool(settings.redis_url),
+        "qdrant": bool(settings.qdrant_url),
     }
 
 
@@ -71,17 +72,23 @@ def models() -> list[dict[str, Any]]:
     return llm.list_models()
 
 
+def _plain_prompt(ticket_id: str, user_text: str) -> tuple[str, list[str]]:
+    ticket = store.get_ticket(ticket_id) or {"id": ticket_id, "title": "", "summary": ""}
+    return context_builder(ticket, user_text, recall(ticket_id))
+
+
 @app.post("/v1/chat")
 def chat(body: ChatIn) -> StreamingResponse:
     store.append_message(body.ticket_id, Message(role="user", content=body.message, model=body.model))
+    remember(body.ticket_id, f"user: {body.message}")
 
     def gen():
-        system = "You are Nexus Incident Copilot. Answer from the ticket context only."
+        system = "You are Nexus Incident Copilot. Answer from the ticket and runbooks."
 
         if body.compare:
 
             def answer(model: str) -> dict[str, Any]:
-                prompt, citations = _ticket_prompt(body.ticket_id, body.message)
+                prompt, citations = _plain_prompt(body.ticket_id, body.message)
                 text = llm.complete(model, prompt, system)
                 return {"answer": text, "citations": citations, "tools": []}
 
@@ -96,7 +103,7 @@ def chat(body: ChatIn) -> StreamingResponse:
             yield "data: [DONE]\n\n"
             return
 
-        prompt, citations = _ticket_prompt(body.ticket_id, body.message)
+        prompt, citations = _plain_prompt(body.ticket_id, body.message)
         acc: list[str] = []
         for chunk in llm.stream_complete(body.model, prompt, system):
             acc.append(chunk)
@@ -106,6 +113,7 @@ def chat(body: ChatIn) -> StreamingResponse:
             body.ticket_id,
             Message(role="assistant", content=answer, model=body.model, citations=citations),
         )
+        remember(body.ticket_id, f"A: {answer[:400]}")
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream")
