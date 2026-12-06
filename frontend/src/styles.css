@@ -17,7 +17,32 @@ body {
 .app { display: grid; grid-template-columns: 280px 1fr 300px; height: 100%; }
 .app.app--no-prompt-rail { grid-template-columns: 280px 1fr; }
 .app.app--no-prompt-rail .rail { display: none; }
-.side, .rail { border-right: 1px solid var(--line); background: var(--card); overflow: auto; }
+.side {
+  border-right: 1px solid var(--line);
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.side-tickets { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
+.side-foot {
+  flex-shrink: 0;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+  background: var(--cream);
+}
+.side-agent-btn {
+  width: 100%;
+  text-align: center;
+  font-weight: 600;
+  background: #eef6f3;
+  border-color: var(--pine);
+  color: var(--pine);
+  cursor: pointer;
+}
+.side-agent-btn:hover { background: #e2f0eb; }
+.rail { border-right: 1px solid var(--line); background: var(--card); overflow: auto; }
 .rail { border-right: none; border-left: 1px solid var(--line); }
 .brand { padding: 20px 18px 8px; }
 .brand h1 { font-size: 1.1rem; margin: 0; }
@@ -71,3 +96,52 @@ pre { margin: 0 16px 16px; padding: 10px; background: var(--cream); border-radiu
 .prompt-msg { font-size: 0.78rem; color: var(--pine); margin: 10px 4px 0; }
 .prompt-preview { margin: 12px 4px 0; font-size: 0.78rem; }
 .prompt-preview pre { margin: 8px 0 0; max-height: 200px; }
+.prompt-editor--modal .prompt-field textarea { min-height: 5rem; font-size: 0.82rem; }
+.prompt-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 43, 37, 0.55);
+}
+.prompt-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  max-height: min(92vh, 900px);
+  background: var(--card);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px rgba(15, 43, 37, 0.35);
+  overflow: hidden;
+}
+.prompt-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--cream);
+}
+.prompt-modal-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.prompt-modal-close {
+  cursor: pointer;
+  font-size: 0.82rem;
+  background: #fff;
+}
+.prompt-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.prompt-modal-body .prompt-editor { padding: 16px 18px 20px; }

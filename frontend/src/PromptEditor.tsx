@@ -6,21 +6,25 @@ type Settings = {
   sources: Record<string, string>;
 };
 
-const FIELDS: Array<{ key: keyof Settings["effective"]; label: string; hint: string }> = [
-  { key: "role", label: "Role (A)", hint: "Who the agent is" },
-  { key: "domain_knowledge", label: "Domain knowledge (C)", hint: "Stable rules the model must follow" },
-  { key: "few_shot", label: "Few-shot (D)", hint: "Format and tone examples" },
-  { key: "behavior", label: "Behavior (E)", hint: "Style, refusals, length" },
+const FIELDS: Array<{ key: keyof Settings["effective"]; label: string; hint: string; rows: number }> = [
+  { key: "role", label: "Role (A)", hint: "Who the agent is", rows: 4 },
+  { key: "domain_knowledge", label: "Domain knowledge (C)", hint: "Stable rules the model must follow", rows: 5 },
+  { key: "few_shot", label: "Few-shot (D)", hint: "Format and tone examples", rows: 8 },
+  { key: "behavior", label: "Behavior (E)", hint: "Style, refusals, length", rows: 5 },
 ];
 
 export function PromptEditor({
   apiBase,
   ticketId,
   draftMessage,
+  layout = "rail",
+  onSavedAndRerun,
 }: {
   apiBase: string;
   ticketId: string;
   draftMessage: string;
+  layout?: "rail" | "modal";
+  onSavedAndRerun?: () => void;
 }) {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [defaults, setDefaults] = useState<Record<string, string>>({});
@@ -44,9 +48,9 @@ export function PromptEditor({
     void load().catch((e) => setMsg(String(e)));
   }, [load]);
 
-  const save = async () => {
+  const save = async (opts?: { quiet?: boolean }) => {
     setBusy(true);
-    setMsg("");
+    if (!opts?.quiet) setMsg("");
     try {
       const r = await fetch(url("/v1/prompt/settings"), {
         method: "PUT",
@@ -60,11 +64,21 @@ export function PromptEditor({
       const data = await r.json();
       setFields({ ...data.effective });
       setSources(data.sources);
-      setMsg("Saved — next chat uses these instructions.");
+      if (!opts?.quiet) setMsg("Saved — next chat uses these instructions.");
+      return true;
     } catch (e) {
       setMsg(String(e));
+      return false;
     } finally {
       setBusy(false);
+    }
+  };
+
+  const saveAndRerun = async () => {
+    const ok = await save({ quiet: true });
+    if (ok) {
+      setMsg("Saved — rerunning chat…");
+      onSavedAndRerun?.();
     }
   };
 
@@ -106,12 +120,14 @@ export function PromptEditor({
     }
   };
 
+  const isModal = layout === "modal";
+
   return (
-    <div className="prompt-editor">
+    <div className={`prompt-editor${isModal ? " prompt-editor--modal" : ""}`}>
       <p className="prompt-editor-lede">
         Task context (B) still comes from the ticket each turn. Edit A, C, D, and E below.
       </p>
-      {FIELDS.map(({ key, label, hint }) => (
+      {FIELDS.map(({ key, label, hint, rows }) => (
         <div className="prompt-field" key={key}>
           <div className="prompt-field-head">
             <label htmlFor={`prompt-${key}`}>
@@ -127,12 +143,17 @@ export function PromptEditor({
             id={`prompt-${key}`}
             value={fields[key] ?? ""}
             onChange={(e) => setFields((f) => ({ ...f, [key]: e.target.value }))}
-            rows={key === "few_shot" ? 6 : 4}
+            rows={rows}
           />
         </div>
       ))}
       <div className="prompt-actions">
-        <button type="button" className="primary" disabled={busy} onClick={() => void save()}>
+        {onSavedAndRerun ? (
+          <button type="button" className="primary" disabled={busy} onClick={() => void saveAndRerun()}>
+            {busy ? "…" : "Save & rerun chat"}
+          </button>
+        ) : null}
+        <button type="button" className={onSavedAndRerun ? undefined : "primary"} disabled={busy} onClick={() => void save()}>
           {busy ? "…" : "Save"}
         </button>
         <button type="button" disabled={busy} onClick={() => void resetAll()}>

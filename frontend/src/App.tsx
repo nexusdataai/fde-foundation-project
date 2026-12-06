@@ -42,6 +42,7 @@ export function App() {
   const [traces, setTraces] = useState<unknown[]>([]);
   const [evalReport, setEvalReport] = useState<unknown>(null);
   const [health, setHealth] = useState<Health | null>(null);
+  const [promptModalOpen, setPromptModalOpen] = useState(false);
   const [knowledgeIndex, setKnowledgeIndex] = useState<{
     store?: string;
     documents?: { source: string; chunks: number; sha256?: string; indexed_at?: string }[];
@@ -56,8 +57,7 @@ export function App() {
   const showPromptEditor = chapter === 1;
 
   const chapterLabel = useMemo(() => `Foundation · Chapter ${chapter}`, [chapter]);
-  const embedded = typeof window !== "undefined" && window.parent !== window;
-  const hidePromptRail = embedded && chapter === 1;
+  const ch1PromptModal = showPromptEditor;
 
   const load = async (id = ticketId) => {
     const [t, m, msgs, h] = await Promise.all([
@@ -143,6 +143,15 @@ export function App() {
     return () => window.removeEventListener("message", onMessage);
   }, [send]);
 
+  useEffect(() => {
+    if (!promptModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPromptModalOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [promptModalOpen]);
+
   const runEvals = async () => {
     const report = await api("/v1/evals/run?model=" + model, { method: "POST" });
     setEvalReport(report);
@@ -150,27 +159,36 @@ export function App() {
   };
 
   return (
-    <div className={`app${hidePromptRail ? " app--no-prompt-rail" : ""}`}>
+    <div className={`app${ch1PromptModal ? " app--no-prompt-rail" : ""}`}>
       <aside className="side">
         <div className="brand">
           <h1>Incident Copilot</h1>
           <p>{chapterLabel}</p>
         </div>
-        {tickets.map((t) => (
-          <button
-            key={t.id}
-            className={`ticket${t.id === ticketId ? " is-on" : ""}`}
-            onClick={() => {
-              setTicketId(t.id);
-              void load(t.id);
-            }}
-          >
-            <b>
-              {t.id} · {t.severity}
-            </b>
-            <small>{t.title}</small>
-          </button>
-        ))}
+        <div className="side-tickets">
+          {tickets.map((t) => (
+            <button
+              key={t.id}
+              className={`ticket${t.id === ticketId ? " is-on" : ""}`}
+              onClick={() => {
+                setTicketId(t.id);
+                void load(t.id);
+              }}
+            >
+              <b>
+                {t.id} · {t.severity}
+              </b>
+              <small>{t.title}</small>
+            </button>
+          ))}
+        </div>
+        {ch1PromptModal ? (
+          <div className="side-foot">
+            <button type="button" className="side-agent-btn" onClick={() => setPromptModalOpen(true)}>
+              Agent instructions
+            </button>
+          </div>
+        ) : null}
       </aside>
       <main className="main">
         <div className="bar">
@@ -236,13 +254,7 @@ export function App() {
         </div>
       </main>
       <aside className="rail">
-        {showPromptEditor && !hidePromptRail ? (
-          <>
-            <h2>Agent instructions</h2>
-            <PromptEditor apiBase={API_BASE} ticketId={ticketId} draftMessage={draft} />
-          </>
-        ) : null}
-        {!showPromptEditor && !hidePromptRail ? (
+        {!showPromptEditor ? (
           <>
             <h2>Health</h2>
             <pre>{JSON.stringify(health, null, 2)}</pre>
@@ -263,6 +275,42 @@ export function App() {
           </>
         ) : null}
       </aside>
+
+      {promptModalOpen && ch1PromptModal ? (
+        <div
+          className="prompt-modal-backdrop"
+          role="presentation"
+          onClick={() => setPromptModalOpen(false)}
+          onKeyDown={(e) => e.key === "Escape" && setPromptModalOpen(false)}
+        >
+          <div
+            className="prompt-modal"
+            role="dialog"
+            aria-labelledby="prompt-modal-title"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="prompt-modal-head">
+              <h2 id="prompt-modal-title">Agent instructions</h2>
+              <button type="button" className="prompt-modal-close" onClick={() => setPromptModalOpen(false)}>
+                Close
+              </button>
+            </header>
+            <div className="prompt-modal-body">
+              <PromptEditor
+                apiBase={API_BASE}
+                ticketId={ticketId}
+                draftMessage={draft}
+                layout="modal"
+                onSavedAndRerun={() => {
+                  setPromptModalOpen(false);
+                  void send();
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
