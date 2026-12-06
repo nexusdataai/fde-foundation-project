@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { PromptEditor } from "./PromptEditor";
 
@@ -56,6 +56,8 @@ export function App() {
   const showPromptEditor = chapter === 1;
 
   const chapterLabel = useMemo(() => `Foundation · Chapter ${chapter}`, [chapter]);
+  const embedded = typeof window !== "undefined" && window.parent !== window;
+  const hidePromptRail = embedded && chapter === 1;
 
   const load = async (id = ticketId) => {
     const [t, m, msgs, h] = await Promise.all([
@@ -95,7 +97,7 @@ export function App() {
     if (chapter >= 2) setUseAgent(true);
   }, [chapter]);
 
-  const send = async () => {
+  const send = useCallback(async () => {
     setBusy(true);
     setErr("");
     try {
@@ -130,7 +132,16 @@ export function App() {
     } finally {
       setBusy(false);
     }
-  };
+  }, [ticketId, draft, model, compare, showAgent, useAgent, showToolConnectors, toolConnection]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== "incident-copilot:send") return;
+      void send();
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [send]);
 
   const runEvals = async () => {
     const report = await api("/v1/evals/run?model=" + model, { method: "POST" });
@@ -139,7 +150,7 @@ export function App() {
   };
 
   return (
-    <div className="app">
+    <div className={`app${hidePromptRail ? " app--no-prompt-rail" : ""}`}>
       <aside className="side">
         <div className="brand">
           <h1>Incident Copilot</h1>
@@ -225,13 +236,13 @@ export function App() {
         </div>
       </main>
       <aside className="rail">
-        {showPromptEditor ? (
+        {showPromptEditor && !hidePromptRail ? (
           <>
             <h2>Agent instructions</h2>
             <PromptEditor apiBase={API_BASE} ticketId={ticketId} draftMessage={draft} />
           </>
         ) : null}
-        {!showPromptEditor ? (
+        {!showPromptEditor && !hidePromptRail ? (
           <>
             <h2>Health</h2>
             <pre>{JSON.stringify(health, null, 2)}</pre>
