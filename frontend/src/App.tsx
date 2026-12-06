@@ -49,7 +49,7 @@ export function App() {
     total_chunks?: number;
   } | null>(null);
 
-  const chapter = health?.chapter ?? 5;
+  const chapter = health?.chapter ?? 1;
   const showAgent = chapter >= 2;
   const showKnowledge = chapter >= 2;
   const showToolConnectors = chapter >= 3;
