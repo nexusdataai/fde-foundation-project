@@ -23,5 +23,8 @@ dev = ["pytest>=8.3"]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
+[project.scripts]
+incident-copilot-serve = "incident_copilot.serve:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]

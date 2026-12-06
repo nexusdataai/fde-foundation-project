@@ -27,10 +27,12 @@ cd backend
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e .
 export PYTHONPATH=src
-uvicorn incident_copilot.app:app --reload --port 8100
+uvicorn incident_copilot.app:app --reload --port 8100   # laptop only; omit --reload in Nexus lab pods
 
 cd ../frontend && npm install && npm run dev
 ```
+
+In a **browser lab** pod, run without `--reload` (or `incident-copilot-serve` after `pip install -e .`). With reload enabled, uvicorn can fail with `PermissionError` on signal handling.
 
 ## Full stack (Chapter 5)
 
