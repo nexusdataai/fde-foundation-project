@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { PromptEditor } from "./PromptEditor";
+
 type Ticket = {
   id: string;
   title: string;
@@ -51,6 +53,7 @@ export function App() {
   const showKnowledge = chapter >= 2;
   const showToolConnectors = chapter >= 3;
   const showObservability = chapter >= 4;
+  const showPromptEditor = chapter === 1;
 
   const chapterLabel = useMemo(() => `Foundation · Chapter ${chapter}`, [chapter]);
 
@@ -222,8 +225,18 @@ export function App() {
         </div>
       </main>
       <aside className="rail">
-        <h2>Health</h2>
-        <pre>{JSON.stringify(health, null, 2)}</pre>
+        {showPromptEditor ? (
+          <>
+            <h2>Agent instructions</h2>
+            <PromptEditor apiBase={API_BASE} ticketId={ticketId} draftMessage={draft} />
+          </>
+        ) : null}
+        {!showPromptEditor ? (
+          <>
+            <h2>Health</h2>
+            <pre>{JSON.stringify(health, null, 2)}</pre>
+          </>
+        ) : null}
         {showKnowledge ? (
           <>
             <h2>Document index</h2>

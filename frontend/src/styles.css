@@ -43,3 +43,29 @@ textarea { min-height: 72px; resize: vertical; }
 .rail h2 { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; margin: 18px 16px 8px; color: var(--muted); }
 pre { margin: 0 16px 16px; padding: 10px; background: var(--cream); border-radius: 10px; overflow: auto; font-size: 0.75rem; }
 .err { color: #9b1c1c; padding: 8px 18px; }
+
+.prompt-editor { padding: 0 12px 16px; }
+.prompt-editor-lede { font-size: 0.78rem; line-height: 1.4; color: var(--muted); margin: 0 4px 12px; }
+.prompt-editor-lede code { font-size: 0.72rem; }
+.prompt-field { margin-bottom: 12px; }
+.prompt-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.prompt-field label { font-size: 0.82rem; font-weight: 600; }
+.prompt-override-tag {
+  margin-left: 6px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pine);
+  background: #eef6f3;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.prompt-hint { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
+.prompt-field textarea { width: 100%; font-size: 0.76rem; line-height: 1.35; }
+.prompt-revert { font-size: 0.72rem; padding: 4px 8px; cursor: pointer; background: var(--cream); }
+.prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.prompt-actions button { cursor: pointer; font-size: 0.78rem; }
+.prompt-msg { font-size: 0.78rem; color: var(--pine); margin: 10px 4px 0; }
+.prompt-preview { margin: 12px 4px 0; font-size: 0.78rem; }
+.prompt-preview pre { margin: 8px 0 0; max-height: 200px; }

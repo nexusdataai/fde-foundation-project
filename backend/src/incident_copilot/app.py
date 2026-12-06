@@ -22,6 +22,7 @@ from incident_copilot.knowledge.retrieve import chunk_count
 from incident_copilot.business import rules as business_rules
 from incident_copilot.observability import evals, guardrails, traces
 from incident_copilot.observability.logfire_setup import setup_logfire
+from incident_copilot import prompt_settings
 from incident_copilot.store import Message
 from incident_copilot.tools.api_router import router as tools_api_router
 from incident_copilot.tools.core import catalog
@@ -103,8 +104,48 @@ def prompt_template(
     message: str = "What should I check in the first five minutes?",
 ) -> dict[str, Any]:
     """Chapter 1 teaching prompt — Role, Context, Domain, Few-shot, Behavior."""
+    if chapter() != 1:
+        return {"error": "chapter-1 only"}
     ticket = store.get_ticket(ticket_id) or {"id": ticket_id}
     return prompts.ch1_prompt_preview(ticket, message)
+
+
+class PromptSettingsIn(BaseModel):
+    role: str | None = None
+    domain_knowledge: str | None = None
+    few_shot: str | None = None
+    behavior: str | None = None
+
+
+class PromptResetIn(BaseModel):
+    fields: list[str] | None = None
+
+
+@app.get("/v1/prompt/settings")
+def get_prompt_settings() -> dict[str, Any]:
+    if chapter() != 1:
+        return {"error": "chapter-1 only"}
+    return prompt_settings.get_settings_payload()
+
+
+@app.put("/v1/prompt/settings")
+def put_prompt_settings(body: PromptSettingsIn) -> dict[str, Any]:
+    if chapter() != 1:
+        return {"error": "chapter-1 only"}
+    try:
+        return prompt_settings.save_overrides(body.model_dump(exclude_unset=True))
+    except ValueError as exc:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/v1/prompt/settings/reset")
+def reset_prompt_settings(body: PromptResetIn | None = None) -> dict[str, Any]:
+    if chapter() != 1:
+        return {"error": "chapter-1 only"}
+    fields = body.fields if body else None
+    return prompt_settings.clear_overrides(fields)
 
 
 @app.get("/v1/guarantees/summary")

@@ -43,12 +43,15 @@ Copilot:
 
 def ch1_system_prompt() -> str:
     """System message: Role, domain knowledge, few-shot examples, behavior."""
+    from incident_copilot import prompt_settings
+
+    f = prompt_settings.effective_fields()
     return "\n\n".join(
         [
-            "## Role\n" + CH1_ROLE,
-            "## Domain knowledge\n" + CH1_DOMAIN_KNOWLEDGE,
-            "## Few-shot examples\n" + CH1_FEW_SHOT,
-            "## Behavior\n" + CH1_BEHAVIOR,
+            "## Role\n" + f["role"],
+            "## Domain knowledge\n" + f["domain_knowledge"],
+            "## Few-shot examples\n" + f["few_shot"],
+            "## Behavior\n" + f["behavior"],
         ],
     )
 
@@ -71,6 +74,8 @@ def ch1_user_prompt(ticket: dict[str, Any], question: str) -> str:
 
 def ch1_prompt_preview(ticket: dict[str, Any], question: str) -> dict[str, Any]:
     """Teaching shape returned by GET /v1/prompt/template."""
+    from incident_copilot import prompt_settings
+
     return {
         "structure": [
             {"key": "role", "where": "system", "summary": "Who the agent is and what it is allowed to do"},
@@ -79,6 +84,14 @@ def ch1_prompt_preview(ticket: dict[str, Any], question: str) -> dict[str, Any]:
             {"key": "few_shot_examples", "where": "system", "summary": "Format and tone anchors — not copy-paste facts"},
             {"key": "behavior", "where": "system", "summary": "Output style, refusals, and length"},
         ],
+        "defaults": {
+            "role": CH1_ROLE,
+            "domain_knowledge": CH1_DOMAIN_KNOWLEDGE,
+            "few_shot": CH1_FEW_SHOT,
+            "behavior": CH1_BEHAVIOR,
+        },
+        "sources": prompt_settings.field_sources(),
+        "effective": prompt_settings.effective_fields(),
         "system": ch1_system_prompt(),
         "user": ch1_user_prompt(ticket, question),
     }

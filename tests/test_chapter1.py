@@ -36,3 +36,44 @@ def test_ch1_prompt_template(as_chapter):
     assert keys == ["role", "context", "domain_knowledge", "few_shot_examples", "behavior"]
     assert "SEV" in body["system"]
     assert "INC-1042" in body["user"]
+    assert "defaults" in body
+    assert body["sources"]["role"] == "repo"
+
+
+def test_ch1_prompt_settings_round_trip(as_chapter, monkeypatch, tmp_path):
+    as_chapter(1)
+    monkeypatch.setenv("CH1_PROMPT_SETTINGS_PATH", str(tmp_path / "ch1-prompt.json"))
+    marker = "Always answer with exactly one word: pineapple."
+    r = client.put("/v1/prompt/settings", json={"behavior": marker})
+    assert r.status_code == 200
+    assert r.json()["overrides"]["behavior"] == marker
+    assert r.json()["sources"]["behavior"] == "override"
+
+    tpl = client.get("/v1/prompt/template", params={"ticket_id": "INC-1042"})
+    assert marker in tpl.json()["system"]
+
+    reset = client.post("/v1/prompt/settings/reset", json={})
+    assert reset.status_code == 200
+    assert reset.json()["sources"]["behavior"] == "repo"
+    tpl2 = client.get("/v1/prompt/template", params={"ticket_id": "INC-1042"})
+    assert marker not in tpl2.json()["system"]
+
+
+def test_ch1_chat_uses_saved_system_prompt(as_chapter, monkeypatch, tmp_path):
+    as_chapter(1)
+    monkeypatch.setenv("CH1_PROMPT_SETTINGS_PATH", str(tmp_path / "ch1-prompt.json"))
+    marker = "SYSTEM_MARKER_FOR_TEST_XYZZY"
+    client.put("/v1/prompt/settings", json={"behavior": marker})
+    seen: list[str] = []
+
+    def fake_stream(model: str, prompt: str, system: str):
+        seen.append(system)
+        yield "chunk"
+
+    monkeypatch.setattr("incident_copilot.llm.stream_complete", fake_stream)
+    r = client.post(
+        "/v1/chat",
+        json={"ticket_id": "INC-1042", "message": "hi", "model": "claude", "compare": False, "use_agent": False},
+    )
+    assert r.status_code == 200
+    assert seen and marker in seen[0]
