@@ -60,6 +60,8 @@ def ch1_context_body(ticket: dict[str, Any]) -> str:
     """Context block (B) — ticket fields sent on the user turn."""
     tid = ticket.get("id", "unknown")
     return (
+        "Instruction: Ground this answer in the ticket facts below only. "
+        "Do not invent owners, URLs, metrics, or root cause.\n\n"
         f"Ticket: {tid}\n"
         f"Title: {ticket.get('title', '')}\n"
         f"Severity: {ticket.get('severity', 'unknown')}\n"
