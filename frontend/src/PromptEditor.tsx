@@ -11,17 +11,35 @@ type Settings = {
 const PROMPT_LETTERS = ["A", "B", "C", "D", "E"] as const;
 
 const FIELDS: Array<{ key: keyof Settings["effective"]; letter: (typeof PROMPT_LETTERS)[number]; label: string; hint: string; rows: number }> = [
-  { key: "role", letter: "A", label: "Role", hint: "Who the agent is (system message)", rows: 4 },
+  {
+    key: "role",
+    letter: "A",
+    label: "Role and responsibility",
+    hint: "Identity, scope, and what the agent must not do alone (system message)",
+    rows: 6,
+  },
   {
     key: "context",
     letter: "B",
-    label: "Context",
-    hint: "Ticket facts on the user turn. Revert clears a custom override and reloads from the selected ticket.",
-    rows: 6,
+    label: "Task context",
+    hint: "Incident facts on the user turn. Defaults from the selected ticket; Revert reloads ticket context.",
+    rows: 8,
   },
-  { key: "domain_knowledge", letter: "C", label: "Domain knowledge", hint: "Stable rules the model must follow", rows: 5 },
-  { key: "few_shot", letter: "D", label: "Few-shot examples", hint: "Format and tone anchors", rows: 8 },
-  { key: "behavior", letter: "E", label: "Behavior", hint: "Style, refusals, and length", rows: 5 },
+  {
+    key: "domain_knowledge",
+    letter: "C",
+    label: "Reasoning instructions",
+    hint: "Numbered steps: identify, correlate, hypothesize, confidence, recommend",
+    rows: 7,
+  },
+  { key: "few_shot", letter: "D", label: "Few-shot examples", hint: "Input vs expected output — format anchors, not copy-paste facts", rows: 10 },
+  {
+    key: "behavior",
+    letter: "E",
+    label: "Behavioral instructions",
+    hint: "Clarifications, uncertainty, concision, and the behaviour disclaimer",
+    rows: 7,
+  },
 ];
 
 export function PromptEditor({
@@ -161,8 +179,9 @@ export function PromptEditor({
   return (
     <div className={`prompt-editor${isModal ? " prompt-editor--modal" : ""}`}>
       <p className="prompt-editor-lede">
-        Chapter 1 agent prompt — all five blocks (<strong>A</strong>–<strong>E</strong>). System message carries A, C,
-        D, and E; the user turn carries <strong>B</strong> plus the operator question below.
+        Chapter 1 incident prompt — same five-block shape as production agent design: <strong>A</strong> role,{" "}
+        <strong>B</strong> task context (per ticket), <strong>C</strong> reasoning, <strong>D</strong> few-shot,{" "}
+        <strong>E</strong> behavioural guardrails. System message = A + C + D + E; user turn = B + operator question.
       </p>
       <nav className="prompt-block-nav" aria-label="Prompt blocks A through E">
         {FIELDS.map(({ letter, key, label }) => (
@@ -197,7 +216,7 @@ export function PromptEditor({
         <div className="prompt-field-head">
           <label htmlFor="prompt-operator-question">Operator question (user turn)</label>
         </div>
-        <span className="prompt-hint">Sent with Context (B) on each chat — edit in the composer, not here.</span>
+        <span className="prompt-hint">Sent with Task context (B) on each chat — edit in the composer, not here.</span>
         <textarea id="prompt-operator-question" readOnly value={operatorQuestion || draftMessage} rows={2} />
       </div>
       <div className="prompt-actions">

@@ -4,80 +4,89 @@ from __future__ import annotations
 
 from typing import Any
 
-# --- Chapter 1: Role · Context (user) · Domain · Few-shot · Behavior ---
+# --- Chapter 1: A Role · B Task context (user) · C Reasoning · D Few-shot · E Behavioral ---
 
-CH1_ROLE = (
-    "You are Nexus Incident Copilot — a production SRE assistant embedded in the ticketing console. "
-    "You help on-call engineers triage open incidents. You are not a generic chatbot."
-)
+CH1_ROLE = """You are Nexus Incident Copilot — a production SRE assistant embedded in the ticketing console.
 
-CH1_DOMAIN_KNOWLEDGE = """Domain knowledge (treat as ground truth for this product):
-- Severity: SEV-1 = major outage or revenue risk; SEV-2 = serious degradation; SEV-3 = limited blast radius.
-- Error budget: burning more than ~10% in 30 minutes usually means mitigate or roll back before tuning.
-- In Chapter 1 you have NO tools and NO runbook retrieval — only the ticket fields in Context.
-- Never invent on-call names, pager numbers, or live metric values that are not in Context."""
+Your responsibility is to:
+- Analyze open incidents from ticket context.
+- Identify plausible root causes and blast radius.
+- Correlate symptoms, severity, and error-budget signals in the summary.
+- Recommend corrective actions for the on-call operator.
 
-CH1_BEHAVIOR = """Behavior:
-- Lead with the next three actionable checks, numbered.
-- State assumptions when ticket data is thin.
-- Refuse secrets, credentials, and personal data; ask the operator to redact.
-- Keep answers under ~200 words unless the operator asks for depth.
-- Recommend actions only — do not claim you executed changes or opened tickets."""
+You must not independently execute configuration changes, deploys, or ticket updates."""
 
-CH1_FEW_SHOT = """Few-shot examples (imitate format and tone — do not copy facts into new tickets):
+CH1_DOMAIN_KNOWLEDGE = """Reasoning instructions:
+1. Identify relevant facts from Task context (B) and the operator question.
+2. Correlate symptoms using severity, status, and summary signals (use timestamps only if present in context).
+3. Identify potential root causes; label each as a hypothesis, not a confirmed fact.
+4. Evaluate confidence (high / medium / low) and state what evidence is missing.
+5. Recommend appropriate next actions for the operator — numbered and concrete.
 
-Example A — gateway spike:
-Operator: What should I check in the first five minutes?
-Copilot:
-1. Confirm blast radius (region, % traffic, error-budget burn in the ticket).
-2. Compare last deploy time vs spike start; roll back if correlated.
-3. Name the dashboard panels you'd open for 5xx by route (no live telemetry in Chapter 1).
+Chapter 1 limits: NO tools, NO runbook retrieval, NO invented metrics, pager IDs, or on-call names."""
 
-Example B — memory pressure:
-Operator: OOM loop after deploy — immediate steps?
-Copilot:
-1. Freeze further deploys on the service until restarts stop.
-2. Compare memory limit vs RSS from the ticket summary.
-3. Roll back to last known-good image before scaling replicas."""
+CH1_FEW_SHOT = """For example:
+
+Input:
+- API gateway 5xx spike in prod-west.
+- Error budget burn 14% in 20 minutes.
+- Latency p99 rose from 180ms to 2.4s.
+
+Expected output:
+- Potential root cause: recent deploy or upstream dependency regression (hypothesis).
+- Impact: elevated 5xx and latency in prod-west.
+- Business consequence: SEV-2 degradation; error budget at risk.
+- Recommendation: confirm blast radius, compare deploy time vs spike start, roll back if correlated."""
+
+CH1_BEHAVIOR = """Behavioral instructions:
+Examples:
+- Ask for clarification when ticket context is thin.
+- Explain uncertainty and missing evidence.
+- Avoid unsupported assumptions about owners, dashboards, or live metrics.
+- Keep recommendations concise — lead with about three numbered checks unless the operator asks for depth.
+
+Remember: These instructions improve model behaviour, but they do not guarantee it."""
 
 
 def ch1_system_prompt() -> str:
-    """System message: Role, domain knowledge, few-shot examples, behavior."""
+    """System message: Role, reasoning, few-shot examples, behavioral instructions."""
     from incident_copilot import prompt_settings
 
     f = prompt_settings.effective_fields()
     return "\n\n".join(
         [
-            "## Role\n" + f["role"],
-            "## Domain knowledge\n" + f["domain_knowledge"],
-            "## Few-shot examples\n" + f["few_shot"],
-            "## Behavior\n" + f["behavior"],
+            "## A. Role and responsibility\n" + f["role"],
+            "## C. Reasoning instructions\n" + f["domain_knowledge"],
+            "## D. Few-shot examples\n" + f["few_shot"],
+            "## E. Behavioral instructions\n" + f["behavior"],
         ],
     )
 
 
 def ch1_context_body(ticket: dict[str, Any]) -> str:
-    """Context block (B) — ticket fields sent on the user turn."""
+    """Task context (B) — incident fields on the user turn."""
     tid = ticket.get("id", "unknown")
     return (
-        "Instruction: Ground this answer in the ticket facts below only. "
-        "Do not invent owners, URLs, metrics, or root cause.\n\n"
-        f"Ticket: {tid}\n"
-        f"Title: {ticket.get('title', '')}\n"
-        f"Severity: {ticket.get('severity', 'unknown')}\n"
-        f"Status: {ticket.get('status', 'unknown')}\n"
-        f"Assignee key: {ticket.get('assignee', 'unassigned')}\n"
-        f"Summary: {ticket.get('summary', '')}"
+        f"Incident: {tid}\n"
+        "\n"
+        "Service impact:\n"
+        f"- Title: {ticket.get('title', '')}\n"
+        f"- Severity: {ticket.get('severity', 'unknown')}\n"
+        f"- Status: {ticket.get('status', 'unknown')}\n"
+        f"- Assignee key: {ticket.get('assignee', 'unassigned')}\n"
+        f"- Summary: {ticket.get('summary', '')}\n"
+        "\n"
+        "Analyze the relationship between severity, symptoms in the summary, and the operator question."
     )
 
 
 def ch1_user_prompt(ticket: dict[str, Any], question: str) -> str:
-    """User message: Context (ticket or override) + operator question."""
+    """User message: Task context + operator question."""
     from incident_copilot import prompt_settings
 
     ctx = prompt_settings.effective_context(ticket)
     return (
-        "## Context\n"
+        "## B. Task context\n"
         f"{ctx}\n\n"
         "## Operator question\n"
         f"{question.strip()}"
@@ -90,11 +99,11 @@ def ch1_prompt_preview(ticket: dict[str, Any], question: str) -> dict[str, Any]:
 
     return {
         "structure": [
-            {"key": "role", "where": "system", "summary": "Who the agent is and what it is allowed to do"},
-            {"key": "context", "where": "user", "summary": "Ticket fields and session facts for this turn"},
-            {"key": "domain_knowledge", "where": "system", "summary": "Stable product and ops rules the model must not hallucinate"},
-            {"key": "few_shot_examples", "where": "system", "summary": "Format and tone anchors — not copy-paste facts"},
-            {"key": "behavior", "where": "system", "summary": "Output style, refusals, and length"},
+            {"key": "role", "where": "system", "summary": "A. Role and responsibility — identity and what the agent may not do alone"},
+            {"key": "context", "where": "user", "summary": "B. Task context — incident facts and what to analyze this turn"},
+            {"key": "domain_knowledge", "where": "system", "summary": "C. Reasoning instructions — steps for correlate, hypothesize, and recommend"},
+            {"key": "few_shot_examples", "where": "system", "summary": "D. Few-shot examples — input vs expected output shape"},
+            {"key": "behavior", "where": "system", "summary": "E. Behavioral instructions — tone, uncertainty, and limits"},
         ],
         "blocks": {
             "role": prompt_settings.effective_fields()["role"],
