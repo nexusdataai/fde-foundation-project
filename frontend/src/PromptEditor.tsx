@@ -4,13 +4,24 @@ type Settings = {
   defaults: Record<string, string>;
   effective: Record<string, string>;
   sources: Record<string, string>;
+  operator_question?: string;
+  context_from_ticket?: string;
 };
 
-const FIELDS: Array<{ key: keyof Settings["effective"]; label: string; hint: string; rows: number }> = [
-  { key: "role", label: "Role (A)", hint: "Who the agent is", rows: 4 },
-  { key: "domain_knowledge", label: "Domain knowledge (C)", hint: "Stable rules the model must follow", rows: 5 },
-  { key: "few_shot", label: "Few-shot (D)", hint: "Format and tone examples", rows: 8 },
-  { key: "behavior", label: "Behavior (E)", hint: "Style, refusals, length", rows: 5 },
+const PROMPT_LETTERS = ["A", "B", "C", "D", "E"] as const;
+
+const FIELDS: Array<{ key: keyof Settings["effective"]; letter: (typeof PROMPT_LETTERS)[number]; label: string; hint: string; rows: number }> = [
+  { key: "role", letter: "A", label: "Role", hint: "Who the agent is (system message)", rows: 4 },
+  {
+    key: "context",
+    letter: "B",
+    label: "Context",
+    hint: "Ticket facts on the user turn. Revert clears a custom override and reloads from the selected ticket.",
+    rows: 6,
+  },
+  { key: "domain_knowledge", letter: "C", label: "Domain knowledge", hint: "Stable rules the model must follow", rows: 5 },
+  { key: "few_shot", letter: "D", label: "Few-shot examples", hint: "Format and tone anchors", rows: 8 },
+  { key: "behavior", letter: "E", label: "Behavior", hint: "Style, refusals, and length", rows: 5 },
 ];
 
 export function PromptEditor({
@@ -29,6 +40,8 @@ export function PromptEditor({
   const [fields, setFields] = useState<Record<string, string>>({});
   const [defaults, setDefaults] = useState<Record<string, string>>({});
   const [sources, setSources] = useState<Record<string, string>>({});
+  const [operatorQuestion, setOperatorQuestion] = useState("");
+  const [contextFromTicket, setContextFromTicket] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
@@ -36,13 +49,17 @@ export function PromptEditor({
   const url = (path: string) => `${apiBase}${path}`;
 
   const load = useCallback(async () => {
-    const r = await fetch(url("/v1/prompt/settings"));
+    const q = new URLSearchParams({ ticket_id: ticketId });
+    if (draftMessage.trim()) q.set("message", draftMessage.trim());
+    const r = await fetch(url(`/v1/prompt/settings?${q}`));
     if (!r.ok) throw new Error(`Settings ${r.status}`);
     const data: Settings = await r.json();
     setDefaults(data.defaults);
     setFields({ ...data.effective });
     setSources(data.sources);
-  }, [apiBase]);
+    setOperatorQuestion(data.operator_question ?? draftMessage.trim());
+    setContextFromTicket(data.context_from_ticket ?? "");
+  }, [apiBase, ticketId, draftMessage]);
 
   useEffect(() => {
     void load().catch((e) => setMsg(String(e)));
@@ -52,10 +69,17 @@ export function PromptEditor({
     setBusy(true);
     if (!opts?.quiet) setMsg("");
     try {
+      const body: Record<string, string | null> = { ...fields };
+      const ctx = (body.context ?? "").trim();
+      if (!ctx || (contextFromTicket && ctx === contextFromTicket.trim())) {
+        body.context = null;
+      } else {
+        body.context = ctx;
+      }
       const r = await fetch(url("/v1/prompt/settings"), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(fields),
+        body: JSON.stringify(body),
       });
       if (!r.ok) {
         const err = await r.json().catch(() => ({}));
@@ -103,16 +127,21 @@ export function PromptEditor({
   };
 
   const revertField = (key: string) => {
+    if (key === "context") {
+      setFields((f) => ({ ...f, context: "" }));
+      void load();
+      return;
+    }
     setFields((f) => ({ ...f, [key]: defaults[key] ?? "" }));
   };
 
   const refreshPreview = async () => {
     setBusy(true);
     try {
-      const q = new URLSearchParams({ ticket_id: ticketId, message: draftMessage });
+      const q = new URLSearchParams({ ticket_id: ticketId, message: draftMessage || operatorQuestion });
       const r = await fetch(url(`/v1/prompt/template?${q}`));
       const data = await r.json();
-      setPreview(JSON.stringify({ system: data.system, user: data.user }, null, 2));
+      setPreview(JSON.stringify({ system: data.system, user: data.user, blocks: data.blocks }, null, 2));
     } catch (e) {
       setMsg(String(e));
     } finally {
@@ -120,19 +149,36 @@ export function PromptEditor({
     }
   };
 
+  const sourceTag = (key: string) => {
+    const s = sources[key];
+    if (key === "context" && s === "ticket") return "ticket";
+    if (s === "override") return "custom";
+    return null;
+  };
+
   const isModal = layout === "modal";
 
   return (
     <div className={`prompt-editor${isModal ? " prompt-editor--modal" : ""}`}>
       <p className="prompt-editor-lede">
-        Task context (B) still comes from the ticket each turn. Edit A, C, D, and E below.
+        Chapter 1 agent prompt — all five blocks (<strong>A</strong>–<strong>E</strong>). System message carries A, C,
+        D, and E; the user turn carries <strong>B</strong> plus the operator question below.
       </p>
-      {FIELDS.map(({ key, label, hint, rows }) => (
-        <div className="prompt-field" key={key}>
+      <nav className="prompt-block-nav" aria-label="Prompt blocks A through E">
+        {FIELDS.map(({ letter, key, label }) => (
+          <a key={letter} className="prompt-block-nav-item" href={`#prompt-${key}`}>
+            <span className="prompt-block-nav-letter">{letter}</span>
+            <span className="prompt-block-nav-label">{label}</span>
+          </a>
+        ))}
+      </nav>
+      {FIELDS.map(({ key, letter, label, hint, rows }) => (
+        <div className="prompt-field" key={key} id={`prompt-field-${key}`}>
           <div className="prompt-field-head">
             <label htmlFor={`prompt-${key}`}>
+              <span className="prompt-field-letter">{letter}</span>
               {label}
-              {sources[key] === "override" ? <span className="prompt-override-tag">custom</span> : null}
+              {sourceTag(key) ? <span className="prompt-override-tag">{sourceTag(key)}</span> : null}
             </label>
             <button type="button" className="prompt-revert" disabled={busy} onClick={() => revertField(key)}>
               Revert
@@ -147,6 +193,13 @@ export function PromptEditor({
           />
         </div>
       ))}
+      <div className="prompt-operator-turn">
+        <div className="prompt-field-head">
+          <label htmlFor="prompt-operator-question">Operator question (user turn)</label>
+        </div>
+        <span className="prompt-hint">Sent with Context (B) on each chat — edit in the composer, not here.</span>
+        <textarea id="prompt-operator-question" readOnly value={operatorQuestion || draftMessage} rows={2} />
+      </div>
       <div className="prompt-actions">
         {onSavedAndRerun ? (
           <button type="button" className="primary" disabled={busy} onClick={() => void saveAndRerun()}>

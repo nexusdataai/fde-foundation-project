@@ -107,11 +107,71 @@ pre { margin: 0 16px 16px; padding: 10px; background: var(--cream); border-radiu
   padding: 20px;
   background: rgba(15, 43, 37, 0.55);
 }
+.prompt-block-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 4px 14px;
+}
+.prompt-block-nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--cream);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+.prompt-block-nav-item:hover {
+  border-color: var(--pine);
+  background: #eef6f3;
+}
+.prompt-block-nav-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  background: var(--pine);
+  color: #fff;
+}
+.prompt-field-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: var(--pine);
+  color: #fff;
+  vertical-align: middle;
+}
+.prompt-operator-turn {
+  margin: 4px 0 12px;
+  padding: 10px 0 0;
+  border-top: 1px dashed var(--line);
+}
+.prompt-operator-turn textarea {
+  width: 100%;
+  font-size: 0.76rem;
+  background: var(--cream);
+  color: var(--muted);
+}
 .prompt-modal {
   display: flex;
   flex-direction: column;
-  width: min(720px, 100%);
-  max-height: min(92vh, 900px);
+  width: min(920px, 100%);
+  max-height: min(94vh, 960px);
   background: var(--card);
   border-radius: 16px;
   border: 1px solid var(--line);

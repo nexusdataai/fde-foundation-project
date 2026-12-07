@@ -56,17 +56,27 @@ def ch1_system_prompt() -> str:
     )
 
 
-def ch1_user_prompt(ticket: dict[str, Any], question: str) -> str:
-    """User message: Context (ticket) + operator question."""
+def ch1_context_body(ticket: dict[str, Any]) -> str:
+    """Context block (B) — ticket fields sent on the user turn."""
     tid = ticket.get("id", "unknown")
     return (
-        "## Context\n"
         f"Ticket: {tid}\n"
         f"Title: {ticket.get('title', '')}\n"
         f"Severity: {ticket.get('severity', 'unknown')}\n"
         f"Status: {ticket.get('status', 'unknown')}\n"
         f"Assignee key: {ticket.get('assignee', 'unassigned')}\n"
-        f"Summary: {ticket.get('summary', '')}\n\n"
+        f"Summary: {ticket.get('summary', '')}"
+    )
+
+
+def ch1_user_prompt(ticket: dict[str, Any], question: str) -> str:
+    """User message: Context (ticket or override) + operator question."""
+    from incident_copilot import prompt_settings
+
+    ctx = prompt_settings.effective_context(ticket)
+    return (
+        "## Context\n"
+        f"{ctx}\n\n"
         "## Operator question\n"
         f"{question.strip()}"
     )
@@ -84,8 +94,16 @@ def ch1_prompt_preview(ticket: dict[str, Any], question: str) -> dict[str, Any]:
             {"key": "few_shot_examples", "where": "system", "summary": "Format and tone anchors — not copy-paste facts"},
             {"key": "behavior", "where": "system", "summary": "Output style, refusals, and length"},
         ],
+        "blocks": {
+            "role": prompt_settings.effective_fields()["role"],
+            "context": prompt_settings.effective_context(ticket),
+            "domain_knowledge": prompt_settings.effective_fields()["domain_knowledge"],
+            "few_shot": prompt_settings.effective_fields()["few_shot"],
+            "behavior": prompt_settings.effective_fields()["behavior"],
+        },
         "defaults": {
             "role": CH1_ROLE,
+            "context": "",
             "domain_knowledge": CH1_DOMAIN_KNOWLEDGE,
             "few_shot": CH1_FEW_SHOT,
             "behavior": CH1_BEHAVIOR,

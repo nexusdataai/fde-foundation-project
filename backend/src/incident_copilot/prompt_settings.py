@@ -9,7 +9,7 @@ from typing import Any
 
 from incident_copilot.agents import prompts
 
-FIELD_KEYS = ("role", "domain_knowledge", "few_shot", "behavior")
+FIELD_KEYS = ("role", "context", "domain_knowledge", "few_shot", "behavior")
 MAX_FIELD_LEN = 12_000
 
 
@@ -20,6 +20,7 @@ def settings_path() -> Path:
 def _repo_defaults() -> dict[str, str]:
     return {
         "role": prompts.CH1_ROLE,
+        "context": "",
         "domain_knowledge": prompts.CH1_DOMAIN_KNOWLEDGE,
         "few_shot": prompts.CH1_FEW_SHOT,
         "behavior": prompts.CH1_BEHAVIOR,
@@ -53,16 +54,36 @@ def effective_fields() -> dict[str, str]:
     return {key: overrides.get(key) or defaults[key] for key in FIELD_KEYS}
 
 
+def effective_context(ticket: dict[str, Any]) -> str:
+    """Context (B): saved override or ticket fields for this turn."""
+    overrides = get_overrides()
+    if overrides.get("context"):
+        return str(overrides["context"])
+    return prompts.ch1_context_body(ticket)
+
+
+def context_source() -> str:
+    return "override" if get_overrides().get("context") else "ticket"
+
+
 def field_sources() -> dict[str, str]:
     overrides = get_overrides()
-    return {key: "override" if key in overrides else "repo" for key in FIELD_KEYS}
+    sources: dict[str, str] = {}
+    for key in FIELD_KEYS:
+        if key == "context":
+            sources[key] = context_source()
+        else:
+            sources[key] = "override" if key in overrides else "repo"
+    return sources
 
 
-def get_settings_payload() -> dict[str, Any]:
+def get_settings_payload(ticket: dict[str, Any] | None = None) -> dict[str, Any]:
     defaults = _repo_defaults()
     overrides = get_overrides()
     effective = effective_fields()
-    return {
+    if ticket is not None:
+        effective = {**effective, "context": effective_context(ticket)}
+    payload: dict[str, Any] = {
         "fields": FIELD_KEYS,
         "defaults": defaults,
         "overrides": {k: overrides.get(k) for k in FIELD_KEYS},
@@ -70,6 +91,9 @@ def get_settings_payload() -> dict[str, Any]:
         "sources": field_sources(),
         "path": str(settings_path()),
     }
+    if ticket is not None:
+        payload["context_from_ticket"] = prompts.ch1_context_body(ticket)
+    return payload
 
 
 def _validate_body(body: dict[str, Any]) -> dict[str, str]:

@@ -112,6 +112,7 @@ def prompt_template(
 
 class PromptSettingsIn(BaseModel):
     role: str | None = None
+    context: str | None = None
     domain_knowledge: str | None = None
     few_shot: str | None = None
     behavior: str | None = None
@@ -122,10 +123,19 @@ class PromptResetIn(BaseModel):
 
 
 @app.get("/v1/prompt/settings")
-def get_prompt_settings() -> dict[str, Any]:
+def get_prompt_settings(
+    ticket_id: str | None = None,
+    message: str | None = None,
+) -> dict[str, Any]:
     if chapter() != 1:
         return {"error": "chapter-1 only"}
-    return prompt_settings.get_settings_payload()
+    ticket = None
+    if ticket_id:
+        ticket = store.get_ticket(ticket_id) or {"id": ticket_id}
+    payload = prompt_settings.get_settings_payload(ticket)
+    if message is not None:
+        payload["operator_question"] = message.strip()
+    return payload
 
 
 @app.put("/v1/prompt/settings")

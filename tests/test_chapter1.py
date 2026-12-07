@@ -37,7 +37,29 @@ def test_ch1_prompt_template(as_chapter):
     assert "SEV" in body["system"]
     assert "INC-1042" in body["user"]
     assert "defaults" in body
+    assert "blocks" in body
+    assert "INC-1042" in body["blocks"]["context"]
     assert body["sources"]["role"] == "repo"
+
+
+def test_ch1_prompt_settings_includes_context(as_chapter):
+    as_chapter(1)
+    r = client.get("/v1/prompt/settings", params={"ticket_id": "INC-1042"})
+    assert r.status_code == 200
+    body = r.json()
+    assert "SEV" in body["effective"]["context"]
+    assert body["sources"]["context"] == "ticket"
+    assert body["context_from_ticket"] == body["effective"]["context"]
+
+
+def test_ch1_context_override(as_chapter, monkeypatch, tmp_path):
+    as_chapter(1)
+    monkeypatch.setenv("CH1_PROMPT_SETTINGS_PATH", str(tmp_path / "ch1-prompt.json"))
+    custom = "Ticket: INC-9999\nSummary: Thin context for teaching."
+    client.put("/v1/prompt/settings", json={"context": custom})
+    tpl = client.get("/v1/prompt/template", params={"ticket_id": "INC-1042"})
+    assert custom in tpl.json()["user"]
+    assert tpl.json()["sources"]["context"] == "override"
 
 
 def test_ch1_prompt_settings_round_trip(as_chapter, monkeypatch, tmp_path):
