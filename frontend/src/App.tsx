@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { PromptEditor } from "./PromptEditor";
 
@@ -58,6 +58,7 @@ export function App() {
 
   const chapterLabel = useMemo(() => `Foundation · Chapter ${chapter}`, [chapter]);
   const ch1PromptModal = showPromptEditor;
+  const threadRef = useRef<HTMLDivElement>(null);
 
   const load = async (id = ticketId) => {
     const [t, m, msgs, h] = await Promise.all([
@@ -96,6 +97,12 @@ export function App() {
     if (chapter === 1) setUseAgent(false);
     if (chapter >= 2) setUseAgent(true);
   }, [chapter]);
+
+  useEffect(() => {
+    const el = threadRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: messages.length > 1 ? "smooth" : "auto" });
+  }, [messages]);
 
   const send = useCallback(async () => {
     setBusy(true);
@@ -230,7 +237,7 @@ export function App() {
           ) : null}
         </div>
         {err ? <div className="err">{err}</div> : null}
-        <div className="thread">
+        <div className="thread" ref={threadRef}>
           {messages.map((m, i) => (
             <div className={`bubble ${m.role}`} key={i}>
               {m.content}
