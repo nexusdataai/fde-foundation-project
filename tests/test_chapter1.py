@@ -62,6 +62,20 @@ def test_ch1_context_override(as_chapter, monkeypatch, tmp_path):
     assert tpl.json()["sources"]["context"] == "override"
 
 
+def test_ch1_save_keeps_ticket_context_on_put(as_chapter, monkeypatch, tmp_path):
+    as_chapter(1)
+    monkeypatch.setenv("CH1_PROMPT_SETTINGS_PATH", str(tmp_path / "ch1-prompt.json"))
+    r = client.put(
+        "/v1/prompt/settings",
+        params={"ticket_id": "INC-1042"},
+        json={"behavior": "Keep three checks."},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert "INC-1042" in body["effective"]["context"]
+    assert "Task context instruction" in body["effective"]["context"]
+
+
 def test_ch1_prompt_settings_round_trip(as_chapter, monkeypatch, tmp_path):
     as_chapter(1)
     monkeypatch.setenv("CH1_PROMPT_SETTINGS_PATH", str(tmp_path / "ch1-prompt.json"))

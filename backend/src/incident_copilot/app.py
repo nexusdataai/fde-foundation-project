@@ -122,6 +122,11 @@ class PromptResetIn(BaseModel):
     fields: list[str] | None = None
 
 
+def _ch1_ticket(ticket_id: str | None) -> dict[str, Any]:
+    tid = (ticket_id or "").strip() or "INC-1042"
+    return store.get_ticket(tid) or {"id": tid}
+
+
 @app.get("/v1/prompt/settings")
 def get_prompt_settings(
     ticket_id: str | None = None,
@@ -129,9 +134,7 @@ def get_prompt_settings(
 ) -> dict[str, Any]:
     if chapter() != 1:
         return {"error": "chapter-1 only"}
-    ticket = None
-    if ticket_id:
-        ticket = store.get_ticket(ticket_id) or {"id": ticket_id}
+    ticket = _ch1_ticket(ticket_id)
     payload = prompt_settings.get_settings_payload(ticket)
     if message is not None:
         payload["operator_question"] = message.strip()
@@ -139,11 +142,15 @@ def get_prompt_settings(
 
 
 @app.put("/v1/prompt/settings")
-def put_prompt_settings(body: PromptSettingsIn) -> dict[str, Any]:
+def put_prompt_settings(
+    body: PromptSettingsIn,
+    ticket_id: str | None = None,
+) -> dict[str, Any]:
     if chapter() != 1:
         return {"error": "chapter-1 only"}
     try:
-        return prompt_settings.save_overrides(body.model_dump(exclude_unset=True))
+        ticket = _ch1_ticket(ticket_id)
+        return prompt_settings.save_overrides(body.model_dump(exclude_unset=True), ticket=ticket)
     except ValueError as exc:
         from fastapi import HTTPException
 
@@ -151,11 +158,15 @@ def put_prompt_settings(body: PromptSettingsIn) -> dict[str, Any]:
 
 
 @app.post("/v1/prompt/settings/reset")
-def reset_prompt_settings(body: PromptResetIn | None = None) -> dict[str, Any]:
+def reset_prompt_settings(
+    body: PromptResetIn | None = None,
+    ticket_id: str | None = None,
+) -> dict[str, Any]:
     if chapter() != 1:
         return {"error": "chapter-1 only"}
     fields = body.fields if body else None
-    return prompt_settings.clear_overrides(fields)
+    ticket = _ch1_ticket(ticket_id)
+    return prompt_settings.clear_overrides(fields, ticket=ticket)
 
 
 @app.get("/v1/guarantees/summary")

@@ -113,12 +113,13 @@ def _validate_body(body: dict[str, Any]) -> dict[str, str]:
     return out
 
 
-def save_overrides(body: dict[str, Any]) -> dict[str, Any]:
+def save_overrides(body: dict[str, Any], ticket: dict[str, Any] | None = None) -> dict[str, Any]:
     """Merge body into saved overrides; null clears a field override."""
     path = settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     defaults = _repo_defaults()
     current = get_overrides()
+    ticket_ctx = prompts.ch1_context_body(ticket) if ticket else ""
     for key in FIELD_KEYS:
         if key not in body:
             continue
@@ -128,7 +129,9 @@ def save_overrides(body: dict[str, Any]) -> dict[str, Any]:
         elif isinstance(val, str):
             if len(val) > MAX_FIELD_LEN:
                 raise ValueError(f"{key} exceeds {MAX_FIELD_LEN} characters")
-            if val == defaults[key]:
+            if key == "context" and ticket_ctx and val.strip() == ticket_ctx.strip():
+                current.pop(key, None)
+            elif val == defaults[key]:
                 current.pop(key, None)
             else:
                 current[key] = val
@@ -136,14 +139,14 @@ def save_overrides(body: dict[str, Any]) -> dict[str, Any]:
         path.write_text(json.dumps(current, indent=2), encoding="utf-8")
     elif path.is_file():
         path.unlink()
-    return get_settings_payload()
+    return get_settings_payload(ticket)
 
 
-def clear_overrides(fields: list[str] | None = None) -> dict[str, Any]:
+def clear_overrides(fields: list[str] | None = None, ticket: dict[str, Any] | None = None) -> dict[str, Any]:
     if fields is None:
         path = settings_path()
         if path.is_file():
             path.unlink()
-        return get_settings_payload()
+        return get_settings_payload(ticket)
     body = {k: None for k in fields if k in FIELD_KEYS}
-    return save_overrides(body)
+    return save_overrides(body, ticket=ticket)

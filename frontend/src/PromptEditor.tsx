@@ -66,18 +66,31 @@ export function PromptEditor({
 
   const url = (path: string) => `${apiBase}${path}`;
 
-  const load = useCallback(async () => {
-    const q = new URLSearchParams({ ticket_id: ticketId });
+  const settingsQuery = useCallback(() => {
+    const q = new URLSearchParams({ ticket_id: ticketId || "INC-1042" });
     if (draftMessage.trim()) q.set("message", draftMessage.trim());
-    const r = await fetch(url(`/v1/prompt/settings?${q}`));
-    if (!r.ok) throw new Error(`Settings ${r.status}`);
-    const data: Settings = await r.json();
+    return q;
+  }, [ticketId, draftMessage]);
+
+  const applySettings = (data: Settings) => {
+    const fromTicket = data.context_from_ticket ?? "";
+    const ctx =
+      (data.effective.context ?? "").trim() ||
+      (data.sources.context === "ticket" ? fromTicket : "") ||
+      fromTicket;
     setDefaults(data.defaults);
-    setFields({ ...data.effective });
+    setFields({ ...data.effective, context: ctx });
     setSources(data.sources);
     setOperatorQuestion(data.operator_question ?? draftMessage.trim());
-    setContextFromTicket(data.context_from_ticket ?? "");
-  }, [apiBase, ticketId, draftMessage]);
+    setContextFromTicket(fromTicket);
+  };
+
+  const load = useCallback(async () => {
+    const r = await fetch(url(`/v1/prompt/settings?${settingsQuery()}`));
+    if (!r.ok) throw new Error(`Settings ${r.status}`);
+    const data: Settings = await r.json();
+    applySettings(data);
+  }, [apiBase, settingsQuery]);
 
   useEffect(() => {
     void load().catch((e) => setMsg(String(e)));
@@ -94,7 +107,7 @@ export function PromptEditor({
       } else {
         body.context = ctx;
       }
-      const r = await fetch(url("/v1/prompt/settings"), {
+      const r = await fetch(url(`/v1/prompt/settings?${settingsQuery()}`), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -103,9 +116,7 @@ export function PromptEditor({
         const err = await r.json().catch(() => ({}));
         throw new Error(typeof err.detail === "string" ? err.detail : `Save failed ${r.status}`);
       }
-      const data = await r.json();
-      setFields({ ...data.effective });
-      setSources(data.sources);
+      await load();
       if (!opts?.quiet) setMsg("Saved — next chat uses these instructions.");
       return true;
     } catch (e) {
@@ -128,7 +139,7 @@ export function PromptEditor({
     setBusy(true);
     setMsg("");
     try {
-      const r = await fetch(url("/v1/prompt/settings/reset"), {
+      const r = await fetch(url(`/v1/prompt/settings/reset?${settingsQuery()}`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: "{}",
@@ -144,10 +155,23 @@ export function PromptEditor({
     }
   };
 
-  const revertField = (key: string) => {
+  const revertField = async (key: string) => {
     if (key === "context") {
-      setFields((f) => ({ ...f, context: "" }));
-      void load();
+      setBusy(true);
+      try {
+        const r = await fetch(url(`/v1/prompt/settings?${settingsQuery()}`), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ context: null }),
+        });
+        if (!r.ok) throw new Error(`Revert failed ${r.status}`);
+        await load();
+        setMsg("Task context reloaded from ticket.");
+      } catch (e) {
+        setMsg(String(e));
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     setFields((f) => ({ ...f, [key]: defaults[key] ?? "" }));
@@ -199,7 +223,7 @@ export function PromptEditor({
               {label}
               {sourceTag(key) ? <span className="prompt-override-tag">{sourceTag(key)}</span> : null}
             </label>
-            <button type="button" className="prompt-revert" disabled={busy} onClick={() => revertField(key)}>
+            <button type="button" className="prompt-revert" disabled={busy} onClick={() => void revertField(key)}>
               Revert
             </button>
           </div>

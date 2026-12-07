@@ -67,6 +67,10 @@ def ch1_context_body(ticket: dict[str, Any]) -> str:
     """Task context (B) — incident fields on the user turn."""
     tid = ticket.get("id", "unknown")
     return (
+        "Task context instruction:\n"
+        "Use only the incident facts below for this turn. Correlate severity, symptoms, and business "
+        "impact before you answer. Do not invent owners, dashboards, or live metrics.\n"
+        "\n"
         f"Incident: {tid}\n"
         "\n"
         "Service impact:\n"
@@ -76,7 +80,7 @@ def ch1_context_body(ticket: dict[str, Any]) -> str:
         f"- Assignee key: {ticket.get('assignee', 'unassigned')}\n"
         f"- Summary: {ticket.get('summary', '')}\n"
         "\n"
-        "Analyze the relationship between severity, symptoms in the summary, and the operator question."
+        "Your task: Analyze the relationship between these signals and the operator question."
     )
 
 
