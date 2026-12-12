@@ -1,24 +1,24 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: incident-copilot
+  name: red-alpha
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: copilot-api
-  namespace: incident-copilot
+  name: red-alpha-api
+  namespace: red-alpha
 spec:
   replicas: 1
   selector:
-    matchLabels: { app: copilot-api }
+    matchLabels: { app: red-alpha-api }
   template:
     metadata:
-      labels: { app: copilot-api }
+      labels: { app: red-alpha-api }
     spec:
       containers:
         - name: api
-          image: incident-copilot-api:pw5
+          image: red-alpha-api:latest
           ports:
             - containerPort: 8100
           env:
@@ -38,10 +38,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: copilot-api
-  namespace: incident-copilot
+  name: red-alpha-api
+  namespace: red-alpha
 spec:
-  selector: { app: copilot-api }
+  selector: { app: red-alpha-api }
   ports:
     - port: 8100
       targetPort: 8100

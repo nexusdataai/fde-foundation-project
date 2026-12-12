@@ -8,4 +8,4 @@ RUN pip install --no-cache-dir /app/backend
 ENV RUNBOOKS_DIR=/app/data/runbooks
 ENV PYTHONPATH=/app/backend/src
 EXPOSE 8100
-CMD ["uvicorn", "incident_copilot.app:app", "--host", "0.0.0.0", "--port", "8100"]
+CMD ["uvicorn", "red_alpha.app:app", "--host", "0.0.0.0", "--port", "8100"]

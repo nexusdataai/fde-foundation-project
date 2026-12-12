@@ -1,7 +1,7 @@
 [project]
-name = "incident-copilot"
+name = "red-alpha"
 version = "0.1.0"
-description = "Nexus Incident Copilot — Foundation course lab"
+description = "Red Alpha — U.S. trip disruption assessment prototype"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",
@@ -24,7 +24,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project.scripts]
-incident-copilot-serve = "incident_copilot.serve:main"
+red-alpha-serve = "red_alpha.serve:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

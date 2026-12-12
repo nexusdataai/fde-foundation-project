@@ -6,12 +6,12 @@ from datetime import date, timedelta
 
 import pytest
 
-from incident_copilot.agents import assess
-from incident_copilot.business.narrative import render_assessment
-from incident_copilot.business.risk import score_trip
-from incident_copilot.data.metros import resolve_place, resolve_when
-from incident_copilot.tools.sources import parse_alerts, parse_faa_events, parse_forecast
-from incident_copilot import store
+from red_alpha.agents import assess
+from red_alpha.business.narrative import render_assessment
+from red_alpha.business.risk import score_trip
+from red_alpha.data.metros import resolve_place, resolve_when
+from red_alpha.tools.sources import parse_alerts, parse_faa_events, parse_forecast
+from red_alpha import store
 
 
 def test_new_york_and_san_francisco_airports():

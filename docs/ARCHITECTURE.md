@@ -4,9 +4,9 @@
 
 The layout follows the usual Python agent stack layers: **Entry → Agent core → Data & runtime → Quality → Ship → Deploy**.
 
-Visual diagram: [red-alpha-architecture.png](./red-alpha-architecture.png) (export of [red-alpha-architecture.drawio](./red-alpha-architecture.drawio); edit in [diagrams.net](https://app.diagrams.net/) or the Draw.io VS Code extension).
+How to use the UI: [USER_GUIDE.md](./USER_GUIDE.md) (includes a [screenshot](./red-alpha-ui.png)). Visual stack diagram: [red-alpha-architecture.png](./red-alpha-architecture.png) (export of [red-alpha-architecture.drawio](./red-alpha-architecture.drawio)).
 
-Implementation lives under `backend/src/incident_copilot/` (historical Python package name). The product surface is the Red Alpha UI and the trip APIs below.
+Implementation lives under `backend/src/red_alpha/`. The product surface is the Red Alpha UI and the trip APIs below.
 
 ---
 
@@ -125,7 +125,7 @@ Travel tools are also exposed under `/v1/tools-api/*` for the same implementatio
 ```bash
 # Local dev
 cd backend && pip install -e . && export PYTHONPATH=src
-uvicorn incident_copilot.app:app --port 8100
+uvicorn red_alpha.app:app --port 8100
 
 cd frontend && npm install && npm run dev   # :5174, proxies /v1 → :8100
 
@@ -141,7 +141,7 @@ docker compose up --build
 | Postgres | 5433 |
 | Redis | 6380 |
 
-Images: `deploy/Dockerfile.backend`, `deploy/Dockerfile.frontend`. Kubernetes sample: `deploy/k8s/deployment.yaml` (namespace `incident-copilot` in manifest; rename for production).
+Images: `deploy/Dockerfile.backend`, `deploy/Dockerfile.frontend`. Kubernetes sample: `deploy/k8s/deployment.yaml` (namespace `red-alpha`).
 
 ---
 
@@ -160,12 +160,12 @@ Images: `deploy/Dockerfile.backend`, `deploy/Dockerfile.frontend`. Kubernetes sa
 
 | Concern | Path |
 |---------|------|
-| HTTP + SSE | `backend/src/incident_copilot/app.py` |
-| Trips | `backend/src/incident_copilot/store.py` |
-| Assessment | `backend/src/incident_copilot/agents/assess.py` |
-| Feeds | `backend/src/incident_copilot/tools/sources.py` |
-| Tools | `backend/src/incident_copilot/tools/core.py` |
-| Metros | `backend/src/incident_copilot/data/metros.py` |
-| Risk / copy | `backend/src/incident_copilot/business/risk.py`, `business/narrative.py` |
-| Playbooks | `backend/src/incident_copilot/knowledge/retrieve.py`, `data/runbooks/` |
+| HTTP + SSE | `backend/src/red_alpha/app.py` |
+| Trips | `backend/src/red_alpha/store.py` |
+| Assessment | `backend/src/red_alpha/agents/assess.py` |
+| Feeds | `backend/src/red_alpha/tools/sources.py` |
+| Tools | `backend/src/red_alpha/tools/core.py` |
+| Metros | `backend/src/red_alpha/data/metros.py` |
+| Risk / copy | `backend/src/red_alpha/business/risk.py`, `business/narrative.py` |
+| Playbooks | `backend/src/red_alpha/knowledge/retrieve.py`, `data/runbooks/` |
 | UI | `frontend/src/App.tsx` |

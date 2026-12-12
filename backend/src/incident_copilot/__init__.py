@@ -1,1 +1,0 @@
-"""Nexus Incident Copilot lab."""
