@@ -4,9 +4,15 @@
 
 The layout follows the usual Python agent stack layers: **Entry → Agent core → Data & runtime → Quality → Ship → Deploy**.
 
-How to use the UI: [USER_GUIDE.md](./USER_GUIDE.md) (includes a [screenshot](./red-alpha-ui.png)). Visual stack diagram: [red-alpha-architecture.png](./red-alpha-architecture.png) (export of [red-alpha-architecture.drawio](./red-alpha-architecture.drawio)).
+How to use the UI: [USER_GUIDE.md](./USER_GUIDE.md) (includes a [screenshot](./red-alpha-ui.png)).
 
 Implementation lives under `backend/src/red_alpha/`. The product surface is the Red Alpha UI and the trip APIs below.
+
+## Architecture diagram
+
+![Red Alpha Python agent stack](./red-alpha-architecture.png)
+
+Editable source: [red-alpha-architecture.drawio](./red-alpha-architecture.drawio).
 
 ---
 

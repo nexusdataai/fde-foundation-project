@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net" agent="Red Alpha" version="22.1.0" type="device">
   <diagram id="red-alpha-arch" name="Red Alpha stack">
-    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="1000" math="0" shadow="0">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="920" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -21,36 +21,36 @@
 
         <!-- Agent core -->
         <mxCell id="layer-agent" value="Agent core" style="swimlane;horizontal=0;startSize=28;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="40" y="160" width="1120" height="210" as="geometry" />
+          <mxGeometry x="40" y="160" width="1120" height="230" as="geometry" />
         </mxCell>
         <mxCell id="agent-assess" value="Trip assessment&#xa;assess.answer_trip&#xa;gather → score → narrate" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="layer-agent">
-          <mxGeometry x="30" y="45" width="200" height="70" as="geometry" />
+          <mxGeometry x="30" y="42" width="190" height="68" as="geometry" />
         </mxCell>
         <mxCell id="agent-tools" value="Travel tools&#xa;(parallel HTTP)&#xa;FAA · NWS · AvWx · playbooks" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" vertex="1" parent="layer-agent">
-          <mxGeometry x="260" y="45" width="200" height="70" as="geometry" />
+          <mxGeometry x="240" y="42" width="190" height="68" as="geometry" />
         </mxCell>
         <mxCell id="agent-risk" value="Risk scorer&#xa;business/risk.py&#xa;deterministic LOW/MOD/HIGH" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="layer-agent">
-          <mxGeometry x="490" y="45" width="170" height="70" as="geometry" />
+          <mxGeometry x="450" y="42" width="170" height="68" as="geometry" />
         </mxCell>
         <mxCell id="agent-pai" value="Pydantic AI&#xa;(optional narration&#xa;when API key set)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" vertex="1" parent="layer-agent">
-          <mxGeometry x="690" y="45" width="150" height="70" as="geometry" />
+          <mxGeometry x="640" y="42" width="150" height="68" as="geometry" />
         </mxCell>
         <mxCell id="agent-template" value="Template narrator&#xa;narrative.py&#xa;no-key demo path" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;" vertex="1" parent="layer-agent">
-          <mxGeometry x="870" y="45" width="150" height="70" as="geometry" />
-        </mxCell>
-        <mxCell id="agent-fallback" value="Template fallback&#xa;if LLM unavailable" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;dashed=1;dashPattern=8 8;" vertex="1" parent="layer-agent">
-          <mxGeometry x="690" y="130" width="330" height="40" as="geometry" />
+          <mxGeometry x="810" y="42" width="150" height="68" as="geometry" />
         </mxCell>
         <mxCell id="agent-anthropic" value="Anthropic&#xa;Claude (httpx)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="layer-agent">
-          <mxGeometry x="260" y="130" width="120" height="50" as="geometry" />
+          <mxGeometry x="640" y="140" width="130" height="52" as="geometry" />
         </mxCell>
         <mxCell id="agent-openai" value="OpenAI&#xa;GPT (httpx)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="layer-agent">
-          <mxGeometry x="400" y="130" width="120" height="50" as="geometry" />
+          <mxGeometry x="790" y="140" width="130" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="agent-fallback" value="Template fallback if LLM unavailable" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;dashed=1;dashPattern=8 8;fontSize=11;" vertex="1" parent="layer-agent">
+          <mxGeometry x="450" y="148" width="170" height="36" as="geometry" />
         </mxCell>
 
         <!-- Data -->
         <mxCell id="layer-data" value="Data" style="swimlane;horizontal=0;startSize=28;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="40" y="390" width="640" height="150" as="geometry" />
+          <mxGeometry x="40" y="410" width="640" height="150" as="geometry" />
         </mxCell>
         <mxCell id="data-store" value="In-memory&#xa;trips + threads&#xa;store.py" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;" vertex="1" parent="layer-data">
           <mxGeometry x="30" y="45" width="130" height="60" as="geometry" />
@@ -67,7 +67,7 @@
 
         <!-- Runtime -->
         <mxCell id="layer-runtime" value="Runtime" style="swimlane;horizontal=0;startSize=28;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;dashPattern=8 8;fontStyle=1;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="700" y="390" width="460" height="150" as="geometry" />
+          <mxGeometry x="700" y="410" width="460" height="150" as="geometry" />
         </mxCell>
         <mxCell id="rt-python" value="Python 3.12&#xa;red_alpha pkg" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="layer-runtime">
           <mxGeometry x="30" y="50" width="120" height="55" as="geometry" />
@@ -81,7 +81,7 @@
 
         <!-- Quality -->
         <mxCell id="layer-quality" value="Quality" style="swimlane;horizontal=0;startSize=28;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="40" y="560" width="1120" height="100" as="geometry" />
+          <mxGeometry x="40" y="580" width="1120" height="100" as="geometry" />
         </mxCell>
         <mxCell id="q-pytest" value="pytest&#xa;tests/test_travel.py" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;" vertex="1" parent="layer-quality">
           <mxGeometry x="30" y="40" width="140" height="50" as="geometry" />
@@ -98,7 +98,7 @@
 
         <!-- Ship -->
         <mxCell id="layer-ship" value="Ship" style="swimlane;horizontal=0;startSize=28;fillColor=#333333;strokeColor=#000000;fontColor=#ffffff;fontStyle=1;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="40" y="680" width="1120" height="80" as="geometry" />
+          <mxGeometry x="40" y="700" width="1120" height="80" as="geometry" />
         </mxCell>
         <mxCell id="ship-docker" value="Docker&#xa;deploy/Dockerfile.*" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;" vertex="1" parent="layer-ship">
           <mxGeometry x="30" y="35" width="160" height="40" as="geometry" />
@@ -109,7 +109,7 @@
 
         <!-- Deploy -->
         <mxCell id="layer-deploy" value="Deploy" style="swimlane;horizontal=0;startSize=28;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="40" y="780" width="1120" height="90" as="geometry" />
+          <mxGeometry x="40" y="800" width="1120" height="90" as="geometry" />
         </mxCell>
         <mxCell id="dep-k8s" value="Kubernetes&#xa;deploy/k8s" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;" vertex="1" parent="layer-deploy">
           <mxGeometry x="30" y="38" width="140" height="45" as="geometry" />
@@ -145,57 +145,42 @@
         <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;" edge="1" parent="1" source="agent-risk" target="agent-pai">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;dashed=1;" edge="1" parent="1" source="agent-pai" target="agent-template">
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="agent-pai" target="agent-template">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;" edge="1" parent="1" source="agent-pai" target="agent-anthropic">
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="agent-pai" target="agent-anthropic">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;" edge="1" parent="1" source="agent-pai" target="agent-openai">
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="agent-pai" target="agent-openai">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;startArrow=classic;endFill=1;startFill=1;" edge="1" parent="1" source="agent-assess" target="data-store">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="130" y="380" />
-              <mxPoint x="125" y="380" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;startArrow=classic;" edge="1" parent="1" source="agent-tools" target="data-ext">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="360" y="370" />
-              <mxPoint x="360" y="370" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;startArrow=classic;dashed=1;" edge="1" parent="1" source="agent-tools" target="data-pg">
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="agent-assess" target="data-store">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;dashed=1;strokeColor=#999999;" edge="1" parent="1" source="layer-agent" target="layer-runtime">
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.35;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="agent-tools" target="data-ext">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;dashed=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="agent-tools" target="data-pg">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1100" y="265" />
-              <mxPoint x="1100" y="465" />
+              <mxPoint x="275" y="400" />
+              <mxPoint x="315" y="400" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;dashed=1;" edge="1" parent="1" source="agent-assess" target="q-logfire">
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;dashed=1;strokeColor=#999999;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.25;entryDx=0;entryDy=0;" edge="1" parent="1" source="layer-agent" target="layer-runtime">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;dashed=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="agent-assess" target="q-logfire">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="80" y="540" />
-              <mxPoint x="635" y="540" />
+              <mxPoint x="20" y="257" />
+              <mxPoint x="20" y="650" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;" edge="1" parent="1" source="q-pytest" target="ship-docker">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="100" y="670" />
-              <mxPoint x="110" y="670" />
-            </Array>
-          </mxGeometry>
+        <mxCell id="e15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="q-pytest" target="ship-docker">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;" edge="1" parent="1" source="ship-docker" target="dep-k8s">
           <mxGeometry relative="1" as="geometry" />
