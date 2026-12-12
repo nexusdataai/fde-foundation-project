@@ -5,19 +5,18 @@ from __future__ import annotations
 import json
 from typing import Any, Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from incident_copilot import llm, store
 from incident_copilot.agents import prompts
-from incident_copilot.agents.incident import run_rag_agent, run_tool_agent
+from incident_copilot.agents.assess import answer_trip
 from incident_copilot.chapter_gate import at_least, chapter
 from incident_copilot.config import settings
-from incident_copilot.data.memory import recall, remember
 from incident_copilot.data import pgvector as pgvector_store
-from incident_copilot.knowledge import context_builder, indexing_status, ingest
+from incident_copilot.knowledge import indexing_status, ingest
 from incident_copilot.knowledge.retrieve import chunk_count
 from incident_copilot.business import rules as business_rules
 from incident_copilot.observability import evals, guardrails, traces
@@ -28,7 +27,7 @@ from incident_copilot.tools.api_router import router as tools_api_router
 from incident_copilot.tools.core import catalog
 from incident_copilot.version import git_ref
 
-app = FastAPI(title="Nexus Incident Copilot", version="0.1.0")
+app = FastAPI(title="Red Alpha", version="0.1.0")
 origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -39,6 +38,12 @@ app.add_middleware(
 )
 
 _tools_api_mounted = False
+
+
+class TripIn(BaseModel):
+    origin: str
+    destination: str
+    when: str
 
 
 class ChatIn(BaseModel):
@@ -54,7 +59,7 @@ class ChatIn(BaseModel):
 def _startup() -> None:
     global _tools_api_mounted
     ingest()
-    if at_least(3) and not _tools_api_mounted:
+    if not _tools_api_mounted:
         app.include_router(tools_api_router)
         _tools_api_mounted = True
     if at_least(4):
@@ -88,6 +93,14 @@ def tickets() -> list[dict[str, Any]]:
     return store.list_tickets()
 
 
+@app.post("/v1/tickets")
+def create_ticket(body: TripIn) -> dict[str, Any]:
+    try:
+        return store.create_trip(body.origin, body.destination, body.when)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get("/v1/tickets/{ticket_id}/messages")
 def messages(ticket_id: str) -> list[dict[str, Any]]:
     return [store.message_dict(m) for m in store.thread(ticket_id)]
@@ -100,7 +113,7 @@ def models() -> list[dict[str, Any]]:
 
 @app.get("/v1/prompt/template")
 def prompt_template(
-    ticket_id: str = "INC-1042",
+    ticket_id: str = "TRP-1001",
     message: str = "What should I check in the first five minutes?",
 ) -> dict[str, Any]:
     """Chapter 1 teaching prompt — Role, Context, Domain, Few-shot, Behavior."""
@@ -123,7 +136,7 @@ class PromptResetIn(BaseModel):
 
 
 def _ch1_ticket(ticket_id: str | None) -> dict[str, Any]:
-    tid = (ticket_id or "").strip() or "INC-1042"
+    tid = (ticket_id or "").strip() or "TRP-1001"
     return store.get_ticket(tid) or {"id": tid}
 
 
@@ -225,8 +238,6 @@ def knowledge_reindex() -> dict[str, Any]:
 
 @app.get("/v1/tools")
 def tools() -> list[dict[str, str]]:
-    if chapter() < 3:
-        return []
     return catalog()
 
 
@@ -251,47 +262,11 @@ def run_evals(model: str = "claude") -> dict[str, Any]:
     return report
 
 
-def _plain_stream(model: str, ticket_id: str, text: str, scan: dict) -> Any:
-    ticket = store.get_ticket(ticket_id) or {"id": ticket_id}
-    if chapter() >= 2:
-        prompt, citations = context_builder(ticket, text, recall(ticket_id))
-        system = "You are Nexus Incident Copilot. Answer from the ticket and runbooks."
-    else:
-        prompt = prompts.ch1_user_prompt(ticket, text)
-        citations = []
-        system = prompts.ch1_system_prompt()
-    acc: list[str] = []
-    for chunk in llm.stream_complete(model, prompt, system):
-        acc.append(chunk)
-        payload: dict[str, Any] = {"delta": chunk, "citations": citations}
-        if chapter() >= 4:
-            payload["guardrails"] = scan
-        yield "data: " + json.dumps(payload) + "\n\n"
-    answer = "".join(acc)
-    store.append_message(
-        ticket_id,
-        Message(role="assistant", content=answer, model=model, citations=citations),
-    )
-    if chapter() >= 2:
-        remember(ticket_id, f"A: {answer[:400]}")
-    if chapter() >= 4:
-        traces.record("chat", {"ticket_id": ticket_id, "model": model})
-
-
-def _run_agent(ticket_id: str, text: str, model: str, connection: str) -> dict[str, Any]:
-    ch = chapter()
-    if ch == 2:
-        return run_rag_agent(ticket_id, text, model)
-    if ch >= 3:
-        return run_tool_agent(ticket_id, text, model, "mcp" if connection == "mcp" else "api")
-    return {"answer": "", "citations": [], "tools": []}
-
-
 @app.post("/v1/chat")
 def chat(body: ChatIn) -> StreamingResponse:
-    ch = chapter()
+    """Always gather live sources and score the trip. Chapter gates do not skip tools."""
     scan = {"flags": [], "blocked": False, "redacted": body.message, "hitl": False}
-    if ch >= 4:
+    if chapter() >= 4:
         scan = guardrails.scan(body.message)
         if scan["blocked"]:
             def blocked():
@@ -301,71 +276,35 @@ def chat(body: ChatIn) -> StreamingResponse:
             return StreamingResponse(blocked(), media_type="text/event-stream")
 
     text = scan["redacted"]
+    if not store.get_ticket(body.ticket_id):
+        def missing():
+            yield "data: " + json.dumps({"error": f"No trip {body.ticket_id}."}) + "\n\n"
+            yield "data: [DONE]\n\n"
+
+        return StreamingResponse(missing(), media_type="text/event-stream")
+
     store.append_message(body.ticket_id, Message(role="user", content=text, model=body.model))
-    if ch >= 2:
-        remember(body.ticket_id, f"user: {text}")
 
     def gen():
-        if body.compare:
-            if body.use_agent and ch >= 2:
-                a = _run_agent(body.ticket_id, text, "claude", body.tool_connection)
-                b = _run_agent(body.ticket_id, text, "gpt", body.tool_connection)
-            else:
-
-                def complete(model: str) -> dict[str, Any]:
-                    ticket = store.get_ticket(body.ticket_id) or {"id": body.ticket_id}
-                    if ch >= 2:
-                        prompt, citations = context_builder(ticket, text, recall(body.ticket_id))
-                        sys_msg = "You are Nexus Incident Copilot."
-                    else:
-                        prompt = prompts.ch1_user_prompt(ticket, text)
-                        citations = []
-                        sys_msg = prompts.ch1_system_prompt()
-                    ans = llm.complete(model, prompt, sys_msg)
-                    return {"answer": ans, "citations": citations, "tools": []}
-
-                a, b = complete("claude"), complete("gpt")
-            payload: dict[str, Any] = {"compare": True, "claude": a, "gpt": b}
-            if ch >= 4:
-                payload["guardrails"] = scan
-                traces.record("compare", {"ticket_id": body.ticket_id})
-            store.append_message(
-                body.ticket_id,
-                Message(role="assistant", content=a["answer"] + "\n\n---\n\n" + b["answer"], model="compare"),
+        out = answer_trip(body.ticket_id, text, body.model)
+        if chapter() >= 4:
+            out["guardrails"] = scan
+            out["hitl"] = guardrails.needs_human(out["answer"]) or scan["hitl"]
+            traces.record(
+                "agent",
+                {"ticket_id": body.ticket_id, "model": body.model, "tools": out.get("tools")},
             )
-            yield "data: " + json.dumps(payload) + "\n\n"
-            yield "data: [DONE]\n\n"
-            return
-
-        if body.use_agent and ch >= 2:
-            out = _run_agent(body.ticket_id, text, body.model, body.tool_connection)
-            if ch >= 4:
-                out["guardrails"] = scan
-                out["hitl"] = guardrails.needs_human(out["answer"]) or scan["hitl"]
-                traces.record(
-                    "agent",
-                    {
-                        "ticket_id": body.ticket_id,
-                        "model": body.model,
-                        "tools": out.get("tools"),
-                        "tool_connection": out.get("tool_connection"),
-                    },
-                )
-            store.append_message(
-                body.ticket_id,
-                Message(
-                    role="assistant",
-                    content=out["answer"],
-                    model=body.model,
-                    citations=out.get("citations"),
-                    tools=out.get("tools"),
-                ),
-            )
-            yield "data: " + json.dumps(out) + "\n\n"
-            yield "data: [DONE]\n\n"
-            return
-
-        yield from _plain_stream(body.model, body.ticket_id, text, scan)
+        store.append_message(
+            body.ticket_id,
+            Message(
+                role="assistant",
+                content=out["answer"],
+                model=out.get("model_used") or body.model,
+                citations=out.get("citations") or [],
+                tools=out.get("tools") or [],
+            ),
+        )
+        yield "data: " + json.dumps(out) + "\n\n"
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream")

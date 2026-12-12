@@ -6,12 +6,18 @@ import time
 from collections import defaultdict
 from typing import Any
 
-from incident_copilot.business import rules
 from incident_copilot.chapter_gate import at_least
 from incident_copilot.observability import schemas
 
 ALLOWED_TOOLS = frozenset(
-    {"lookup_user", "get_process_info", "query_runbooks", "create_change_request"},
+    {
+        "resolve_route",
+        "faa_airport_events",
+        "nws_forecast",
+        "nws_alerts",
+        "aviation_weather",
+        "query_playbooks",
+    },
 )
 
 # Lab stand-in for JWT scopes / API keys
@@ -27,8 +33,6 @@ RATE_LIMIT_PER_MINUTE = 40
 
 def authorize_actor(actor: str, action: str) -> bool:
     scopes = ACTOR_SCOPES.get(actor, ACTOR_SCOPES["operator"])
-    if action == "create_change_request":
-        return "tools:change" in scopes
     return "tools:read" in scopes or "tools:change" in scopes
 
 
@@ -70,27 +74,10 @@ def validate_tool_call(
     if not parsed["ok"]:
         return {"ok": False, "error": "invalid_args", "details": parsed["errors"]}
 
-    safe_args = parsed["args"]
-    hitl = False
-    policy: dict[str, Any] | None = None
-    if name == "create_change_request":
-        policy = rules.change_policy(
-            safe_args["ticket_id"],
-            safe_args["summary"],
-            assignee=actor if actor in rules.ASSIGNEE_PERMISSIONS else None,
-        )
-        hitl = policy["human_approval_required"]
-        if policy["blocked"]:
-            return {
-                "ok": False,
-                "error": "policy_blocked",
-                "policy": policy,
-            }
-
     return {
         "ok": True,
-        "args": safe_args,
-        "hitl": hitl,
-        "policy": policy,
+        "args": parsed["args"],
+        "hitl": False,
+        "policy": None,
         "repaired": parsed.get("repaired", False),
     }

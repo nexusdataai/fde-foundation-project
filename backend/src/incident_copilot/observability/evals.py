@@ -22,7 +22,8 @@ def run_suite(model: str = "claude") -> dict:
         out = run_incident(case["ticket_id"], case["question"], model)
         answer = out["answer"].lower()
         must = [s.lower() for s in case.get("must_include", [])]
-        hit = all(s in answer for s in must)
+        must_not = [s.lower() for s in case.get("must_not_include", [])]
+        hit = all(s in answer for s in must) and not any(s in answer for s in must_not)
         judge = "pass" if hit else "fail"
         if hit:
             passed += 1

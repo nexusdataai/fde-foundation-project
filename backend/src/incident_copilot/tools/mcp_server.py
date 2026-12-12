@@ -1,4 +1,4 @@
-"""In-process MCP tool server — Chapter 3 MCP path."""
+"""In-process MCP tool server for the travel feeds."""
 
 from __future__ import annotations
 
@@ -18,27 +18,37 @@ def get_mcp_server() -> Any:
     except ImportError as exc:
         raise RuntimeError('Install MCP support: pip install "pydantic-ai-slim[mcp]" or fastmcp') from exc
 
-    mcp = FastMCP("incident-copilot-tools")
+    mcp = FastMCP("red-alpha-tools")
 
     @mcp.tool
-    def lookup_user(assignee: str) -> dict[str, Any]:
-        """Look up on-call engineer for assignee id."""
-        return core.lookup_user(assignee)
+    def resolve_route(origin: str, destination: str, when: str) -> dict[str, Any]:
+        """Resolve two U.S. cities and a date to airports."""
+        return core.resolve_route(origin, destination, when)
 
     @mcp.tool
-    def get_process_info(ticket_id: str) -> dict[str, Any]:
-        """Telemetry snapshot for a ticket id."""
-        return core.get_process_info(ticket_id)
+    def faa_airport_events(airports: str) -> dict[str, Any]:
+        """FAA ground stops, delays, and closures. Pass comma-separated airport codes."""
+        return core.faa_airport_events(airports)
 
     @mcp.tool
-    def query_runbooks(query: str) -> dict[str, Any]:
-        """Retrieve runbook chunks from pgvector-backed RAG."""
-        return core.query_runbooks(query)
+    def nws_forecast(airport: str, travel_date: str) -> dict[str, Any]:
+        """National Weather Service forecast for one airport on YYYY-MM-DD."""
+        return core.nws_forecast(airport, travel_date)
 
     @mcp.tool
-    def create_change_request(ticket_id: str, summary: str) -> dict[str, Any]:
-        """Propose a change request linked to the ticket."""
-        return core.create_change_request(ticket_id, summary)
+    def nws_alerts(airport: str, travel_date: str) -> dict[str, Any]:
+        """Active National Weather Service alerts at an airport."""
+        return core.nws_alerts(airport, travel_date)
+
+    @mcp.tool
+    def aviation_weather(airports: str) -> dict[str, Any]:
+        """METAR flight category for comma-separated airport codes."""
+        return core.aviation_weather(airports)
+
+    @mcp.tool
+    def query_playbooks(query: str) -> dict[str, Any]:
+        """Search disruption playbooks."""
+        return core.query_playbooks(query)
 
     _mcp = mcp
     return mcp

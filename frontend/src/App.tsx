@@ -1,16 +1,40 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { PromptEditor } from "./PromptEditor";
-
-type Ticket = {
+type Risk = "pending" | "low" | "moderate" | "high";
+type AirportRow = {
+  code: string;
+  events?: string[];
+  detail?: string;
+  available?: boolean;
+  reason?: string;
+  summary?: string;
+  temperature?: number | null;
+  wind?: string;
+  flight_category?: string;
+  alerts?: { event: string; severity?: string; covers_travel_date?: boolean }[];
+};
+type SourceBlock = { ok?: boolean; error?: string | null; airports?: AirportRow[] };
+type Evidence = {
+  faa?: SourceBlock;
+  forecast?: SourceBlock;
+  alerts?: SourceBlock;
+  aviation?: SourceBlock;
+  playbooks?: { ok?: boolean; hits?: { source: string; text: string }[] };
+  checked_at?: string;
+};
+type Trip = {
   id: string;
   title: string;
-  severity: string;
+  origin: string;
+  destination: string;
+  when_text: string;
+  travel_date: string;
+  risk: Risk;
   status: string;
-  assignee: string;
   summary: string;
+  evidence?: Evidence | null;
 };
-type ToolTrace = { tool: string; connection?: string };
+type ToolTrace = { tool: string; connection?: string; ok?: boolean };
 type Msg = {
   role: string;
   content: string;
@@ -19,305 +43,290 @@ type Msg = {
   tools?: ToolTrace[];
 };
 type Model = { id: string; label: string; live: boolean };
-type Health = {
-  chapter?: number;
-  tool_connectors?: string[];
-};
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, "") ?? "";
-const api = (path: string, init?: RequestInit) => fetch(`${API_BASE}${path}`, init).then((r) => r.json());
+
+function errorDetail(data: unknown, status: number): string {
+  if (data && typeof data === "object" && "detail" in data) {
+    const detail = (data as { detail: unknown }).detail;
+    if (typeof detail === "string") return detail;
+    return JSON.stringify(detail);
+  }
+  return `API ${status}`;
+}
+
+function Source({
+  title,
+  block,
+  children,
+}: {
+  title: string;
+  block?: SourceBlock;
+  children: ReactNode;
+}) {
+  return (
+    <section className="evidence-block">
+      <h3>{title}</h3>
+      {!block?.ok ? <p>{block?.error || "Unavailable"}</p> : children}
+      {block?.ok && block.error ? <p className="gap">{block.error}</p> : null}
+    </section>
+  );
+}
 
 export function App() {
-  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [trips, setTrips] = useState<Trip[]>([]);
   const [models, setModels] = useState<Model[]>([]);
-  const [ticketId, setTicketId] = useState("INC-1042");
+  const [tripId, setTripId] = useState("TRP-1001");
   const [model, setModel] = useState("claude");
-  const [compare, setCompare] = useState(false);
-  const [useAgent, setUseAgent] = useState(true);
-  const [toolConnection, setToolConnection] = useState<"api" | "mcp">("api");
   const [messages, setMessages] = useState<Msg[]>([]);
-  const [draft, setDraft] = useState("What should I do in the first five minutes?");
+  const [origin, setOrigin] = useState("New York");
+  const [destination, setDestination] = useState("San Francisco");
+  const [when, setWhen] = useState("tomorrow");
+  const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [traces, setTraces] = useState<unknown[]>([]);
-  const [evalReport, setEvalReport] = useState<unknown>(null);
-  const [health, setHealth] = useState<Health | null>(null);
-  const [promptModalOpen, setPromptModalOpen] = useState(false);
-  const [knowledgeIndex, setKnowledgeIndex] = useState<{
-    store?: string;
-    documents?: { source: string; chunks: number; sha256?: string; indexed_at?: string }[];
-    total_chunks?: number;
-  } | null>(null);
 
-  const chapter = health?.chapter ?? 1;
-  const showAgent = chapter >= 2;
-  const showKnowledge = chapter >= 2;
-  const showToolConnectors = chapter >= 3;
-  const showObservability = chapter >= 4;
-  const showPromptEditor = chapter === 1;
+  const selected = trips.find((trip) => trip.id === tripId) ?? null;
 
-  const chapterLabel = useMemo(() => `Foundation · Chapter ${chapter}`, [chapter]);
-  const ch1PromptModal = showPromptEditor;
-  const threadRef = useRef<HTMLDivElement>(null);
-
-  const load = async (id = ticketId) => {
-    const [t, m, msgs, h] = await Promise.all([
-      api("/v1/tickets"),
-      api("/v1/models"),
-      api(`/v1/tickets/${id}/messages`),
-      api("/health"),
+  const load = useCallback(async (id: string) => {
+    const [listRes, modelRes, msgRes] = await Promise.all([
+      fetch(`${API_BASE}/v1/tickets`),
+      fetch(`${API_BASE}/v1/models`),
+      fetch(`${API_BASE}/v1/tickets/${id}/messages`),
     ]);
-    setTickets(t);
-    setModels(m);
+    if (!listRes.ok) throw new Error(`API ${listRes.status}`);
+    const list = (await listRes.json()) as Trip[];
+    const modelList = modelRes.ok ? ((await modelRes.json()) as Model[]) : [];
+    const msgs = msgRes.ok ? ((await msgRes.json()) as Msg[]) : [];
+    setTrips(list);
+    setModels(modelList);
     setMessages(msgs);
-    setHealth(h);
-    const ch = (h as Health).chapter ?? 1;
-    if (ch >= 4) {
-      setTraces(await api("/v1/traces"));
-    } else {
-      setTraces([]);
-    }
-    if (ch >= 2) {
-      setKnowledgeIndex(await api("/v1/knowledge/index"));
-    } else {
-      setKnowledgeIndex(null);
-    }
-  };
-
-  const reindex = async () => {
-    setKnowledgeIndex(await api("/v1/knowledge/reindex", { method: "POST" }));
-    await load(ticketId);
-  };
-
-  useEffect(() => {
-    void load().catch((e) => setErr(String(e)));
+    if (!list.some((trip) => trip.id === id) && list[0]) setTripId(list[0].id);
   }, []);
 
   useEffect(() => {
-    if (chapter === 1) setUseAgent(false);
-    if (chapter >= 2) setUseAgent(true);
-  }, [chapter]);
+    void load(tripId).catch((e) => setErr(String(e)));
+    // Load the seeded trip once. Later switches call load() directly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [load]);
 
-  useEffect(() => {
-    const el = threadRef.current;
-    if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: messages.length > 1 ? "smooth" : "auto" });
-  }, [messages]);
+  const sendMessage = useCallback(
+    async (id: string, message: string) => {
+      setBusy(true);
+      setErr("");
+      try {
+        const res = await fetch(`${API_BASE}/v1/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ticket_id: id, message, model, use_agent: true }),
+        });
+        if (!res.ok) throw new Error(`API ${res.status}`);
+        const reader = res.body?.getReader();
+        if (reader) {
+          while (true) {
+            const { done } = await reader.read();
+            if (done) break;
+          }
+        }
+        await load(id);
+        setDraft("");
+      } catch (e) {
+        setErr(String(e));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [load, model],
+  );
 
-  const send = useCallback(async () => {
+  const createAndAssess = async () => {
     setBusy(true);
     setErr("");
     try {
-      const body: Record<string, unknown> = {
-        ticket_id: ticketId,
-        message: draft,
-        model,
-        compare,
-        use_agent: showAgent ? useAgent : false,
-      };
-      if (showToolConnectors && useAgent) {
-        body.tool_connection = toolConnection;
-      }
-      const res = await fetch(`${API_BASE}/v1/chat`, {
+      const res = await fetch(`${API_BASE}/v1/tickets`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ origin, destination, when }),
       });
-      if (!res.ok) throw new Error(`API ${res.status}`);
-      const reader = res.body?.getReader();
-      const dec = new TextDecoder();
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          dec.decode(value, { stream: true });
-        }
-      }
-      await load(ticketId);
+      const data = await res.json();
+      if (!res.ok) throw new Error(errorDetail(data, res.status));
+      const created = data as Trip;
+      setTripId(created.id);
+      setTrips((prev) => [created, ...prev.filter((trip) => trip.id !== created.id)]);
+      await sendMessage(created.id, "Assess disruptions for this trip");
     } catch (e) {
       setErr(String(e));
-    } finally {
       setBusy(false);
     }
-  }, [ticketId, draft, model, compare, showAgent, useAgent, showToolConnectors, toolConnection]);
-
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.data?.type !== "incident-copilot:send") return;
-      void send();
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [send]);
-
-  useEffect(() => {
-    if (!promptModalOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPromptModalOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [promptModalOpen]);
-
-  const runEvals = async () => {
-    const report = await api("/v1/evals/run?model=" + model, { method: "POST" });
-    setEvalReport(report);
-    setTraces(await api("/v1/traces"));
   };
 
+  const assessOrSend = () => {
+    const text = draft.trim() || (selected?.risk === "pending" ? "Assess disruptions for this trip" : "");
+    if (!text || busy) return;
+    void sendMessage(tripId, text);
+  };
+
+  const risk = selected?.risk ?? "pending";
+
   return (
-    <div className={`app${ch1PromptModal ? " app--no-prompt-rail" : ""}`}>
+    <div className="app">
       <aside className="side">
         <div className="brand">
-          <h1>Incident Copilot</h1>
-          <p>{chapterLabel}</p>
+          <h1>Red Alpha</h1>
+          <p>U.S. trip disruptions</p>
         </div>
         <div className="side-tickets">
-          {tickets.map((t) => (
+          {trips.map((trip) => (
             <button
-              key={t.id}
-              className={`ticket${t.id === ticketId ? " is-on" : ""}`}
+              key={trip.id}
+              className={`ticket${trip.id === tripId ? " is-on" : ""}`}
               onClick={() => {
-                setTicketId(t.id);
-                void load(t.id);
+                setTripId(trip.id);
+                void load(trip.id).catch((e) => setErr(String(e)));
               }}
             >
               <b>
-                {t.id} · {t.severity}
+                <span className={`risk-pill ${trip.risk}`}>{trip.risk}</span>
               </b>
-              <small>{t.title}</small>
+              <small>{trip.title}</small>
+              <small className="when">
+                {trip.travel_date} · {trip.when_text}
+              </small>
             </button>
           ))}
         </div>
-        {ch1PromptModal ? (
-          <div className="side-foot">
-            <button type="button" className="side-agent-btn" onClick={() => setPromptModalOpen(true)}>
-              Agent instructions
-            </button>
-          </div>
-        ) : null}
       </aside>
       <main className="main">
+        <form
+          className="trip-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void createAndAssess();
+          }}
+        >
+          <label>
+            Origin
+            <input value={origin} onChange={(e) => setOrigin(e.target.value)} placeholder="New York" />
+          </label>
+          <label>
+            Destination
+            <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="San Francisco" />
+          </label>
+          <label>
+            When
+            <input value={when} onChange={(e) => setWhen(e.target.value)} placeholder="tomorrow" />
+          </label>
+          <button className="primary" type="submit" disabled={busy}>
+            {busy ? "Checking…" : "Check trip"}
+          </button>
+        </form>
         <div className="bar">
           <select value={model} onChange={(e) => setModel(e.target.value)}>
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-                {m.live ? "" : " · mock"}
+            {models.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+                {item.live ? "" : " · template"}
               </option>
             ))}
           </select>
-          {showAgent ? (
-            <label>
-              <input type="checkbox" checked={useAgent} onChange={(e) => setUseAgent(e.target.checked)} /> Pydantic AI
-              agent
-            </label>
-          ) : null}
-          {showToolConnectors && useAgent ? (
-            <label>
-              Tools via{" "}
-              <select value={toolConnection} onChange={(e) => setToolConnection(e.target.value as "api" | "mcp")}>
-                <option value="api">HTTP API</option>
-                <option value="mcp">MCP</option>
-              </select>
-            </label>
-          ) : null}
-          <label>
-            <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> compare both
-          </label>
-          {showKnowledge ? (
-            <button type="button" onClick={() => void reindex()}>
-              Reindex runbooks
-            </button>
-          ) : null}
-          {showObservability ? (
-            <button type="button" onClick={() => void runEvals()}>
-              Run evals
-            </button>
-          ) : null}
+          <span className="bar-note">Facts come from FAA and weather feeds. The model only writes them up when a key is set.</span>
         </div>
         {err ? <div className="err">{err}</div> : null}
-        <div className="thread" ref={threadRef}>
-          {messages.map((m, i) => (
-            <div className={`bubble ${m.role}`} key={i}>
-              {m.content}
-              {m.citations?.length ? (
-                <div className="meta">citations: {m.citations.join(", ")}</div>
-              ) : null}
-              {m.tools?.length ? (
+        {selected ? (
+          <div className={`risk-banner ${risk}`}>
+            <strong>{risk === "pending" ? "Not assessed" : `${risk} risk`}</strong>
+            <p>{selected.summary}</p>
+          </div>
+        ) : null}
+        <div className="thread">
+          {messages.map((msg, index) => (
+            <div className={`bubble ${msg.role}`} key={`${msg.role}-${index}`}>
+              {msg.content}
+              {msg.citations?.length ? <div className="meta">sources: {msg.citations.join(", ")}</div> : null}
+              {msg.tools?.length ? (
                 <div className="meta">
-                  tools ({m.tools.map((t) => `${t.tool}${t.connection ? `·${t.connection}` : ""}`).join(", ")})
+                  tools (
+                  {[...new Set(msg.tools.map((tool) => tool.tool))].join(", ")}
+                  )
                 </div>
               ) : null}
-              <div className="meta">{m.model || m.role}</div>
             </div>
           ))}
+          {busy ? <div className="bubble assistant">Checking FAA status, forecasts, and airport weather…</div> : null}
         </div>
         <div className="composer">
-          <textarea value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <button className="primary" type="button" disabled={busy} onClick={() => void send()}>
-            {busy ? "…" : "Send"}
+          <textarea
+            value={draft}
+            placeholder="What if I leave a day later?"
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <button className="primary" type="button" disabled={busy || (!draft.trim() && risk !== "pending")} onClick={assessOrSend}>
+            {busy ? "…" : !draft.trim() && risk === "pending" ? "Assess trip" : "Send"}
           </button>
         </div>
       </main>
       <aside className="rail">
-        {!showPromptEditor ? (
+        <h2>Evidence</h2>
+        {!selected?.evidence ? (
+          <p className="rail-empty">Run an assessment to see FAA events, the forecast, alerts, and flight category.</p>
+        ) : (
           <>
-            <h2>Health</h2>
-            <pre>{JSON.stringify(health, null, 2)}</pre>
+            <Source title="FAA airport status" block={selected.evidence.faa}>
+              <ul>
+                {(selected.evidence.faa?.airports || []).map((row) => (
+                  <li key={row.code}>
+                    <b>{row.code}</b> {row.events?.length ? row.events.join(", ") : "no active event"}
+                    {row.detail ? <span> — {row.detail}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </Source>
+            <Source title="Forecast" block={selected.evidence.forecast}>
+              <ul>
+                {(selected.evidence.forecast?.airports || []).map((row) => (
+                  <li key={row.code}>
+                    <b>{row.code}</b>{" "}
+                    {row.available ? `${row.summary}${row.temperature != null ? `, ${row.temperature}°F` : ""}` : row.reason}
+                  </li>
+                ))}
+              </ul>
+            </Source>
+            <Source title="NWS alerts" block={selected.evidence.alerts}>
+              <ul>
+                {(selected.evidence.alerts?.airports || []).map((row) => {
+                  const covering = (row.alerts || []).filter((alert) => alert.covers_travel_date !== false);
+                  return (
+                    <li key={row.code}>
+                      <b>{row.code}</b>{" "}
+                      {covering.length ? covering.map((alert) => alert.event).join("; ") : "none covering this date"}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Source>
+            <Source title="Flight category" block={selected.evidence.aviation}>
+              <ul>
+                {(selected.evidence.aviation?.airports || []).map((row) => (
+                  <li key={row.code}>
+                    <b>{row.code}</b> {row.flight_category}
+                  </li>
+                ))}
+              </ul>
+            </Source>
+            {selected.evidence.playbooks?.hits?.length ? (
+              <section className="evidence-block">
+                <h3>Playbooks</h3>
+                <ul>
+                  {selected.evidence.playbooks.hits.map((hit) => (
+                    <li key={hit.source}>{hit.source}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {selected.evidence.checked_at ? <p className="rail-empty">Checked {selected.evidence.checked_at}</p> : null}
           </>
-        ) : null}
-        {showKnowledge ? (
-          <>
-            <h2>Document index</h2>
-            <pre>{JSON.stringify(knowledgeIndex, null, 2)}</pre>
-          </>
-        ) : null}
-        {showObservability ? (
-          <>
-            <h2>Eval report</h2>
-            <pre>{evalReport ? JSON.stringify(evalReport, null, 2) : "Run evals to score golden tickets."}</pre>
-            <h2>Traces</h2>
-            <pre>{JSON.stringify(traces.slice(0, 8), null, 2)}</pre>
-          </>
-        ) : null}
+        )}
       </aside>
-
-      {promptModalOpen && ch1PromptModal ? (
-        <div
-          className="prompt-modal-backdrop"
-          role="presentation"
-          onClick={() => setPromptModalOpen(false)}
-          onKeyDown={(e) => e.key === "Escape" && setPromptModalOpen(false)}
-        >
-          <div
-            className="prompt-modal"
-            role="dialog"
-            aria-labelledby="prompt-modal-title"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <header className="prompt-modal-head">
-              <h2 id="prompt-modal-title">Agent instructions</h2>
-              <button type="button" className="prompt-modal-close" onClick={() => setPromptModalOpen(false)}>
-                Close
-              </button>
-            </header>
-            <div className="prompt-modal-body">
-              <PromptEditor
-                apiBase={API_BASE}
-                ticketId={ticketId}
-                draftMessage={draft}
-                layout="modal"
-                onSavedAndRerun={() => {
-                  setPromptModalOpen(false);
-                  void send();
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

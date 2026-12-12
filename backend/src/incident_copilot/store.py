@@ -1,4 +1,4 @@
-"""In-memory tickets plus optional Postgres persistence (PW-2)."""
+"""In-memory trip cases and their chat threads."""
 
 from __future__ import annotations
 
@@ -7,32 +7,38 @@ from datetime import datetime, timezone
 from typing import Any
 
 from incident_copilot.config import settings
+from incident_copilot.data.metros import resolve_place, resolve_when
+
+
+def _trip(trip_id: str, origin: str, destination: str, when_text: str) -> dict[str, Any]:
+    origin_place = resolve_place(origin)
+    dest_place = resolve_place(destination)
+    label, travel_date = resolve_when(when_text)
+    return {
+        "id": trip_id,
+        "title": f"{origin_place['label']} → {dest_place['label']}",
+        "origin": origin_place["label"],
+        "destination": dest_place["label"],
+        "when_text": label,
+        "travel_date": travel_date.isoformat(),
+        "airports": {
+            "origin": list(origin_place["airports"]),
+            "destination": list(dest_place["airports"]),
+            "alternates": {
+                "origin": list(origin_place["alternates"]),
+                "destination": list(dest_place["alternates"]),
+            },
+        },
+        "risk": "pending",
+        "status": "open",
+        "summary": "Not assessed yet.",
+        "evidence": None,
+    }
+
 
 TICKETS: list[dict[str, Any]] = [
-    {
-        "id": "INC-1042",
-        "title": "api-gateway 5xx spike in prod-west",
-        "severity": "SEV-2",
-        "status": "open",
-        "assignee": "ops-oncall",
-        "summary": "Latency p99 jumped from 180ms to 2.4s. Error budget burn 14% in 20 minutes.",
-    },
-    {
-        "id": "INC-1048",
-        "title": "checkout-worker OOMKill loop",
-        "severity": "SEV-1",
-        "status": "open",
-        "assignee": "payments-sre",
-        "summary": "Pod restarting every 90s after a deploy. Memory limit 512Mi, RSS 490Mi before kill.",
-    },
-    {
-        "id": "INC-1051",
-        "title": "SSO login timeouts",
-        "severity": "SEV-3",
-        "status": "investigating",
-        "assignee": "identity",
-        "summary": "IdP round-trip > 8s for 12% of logins. Certificates rotate tonight.",
-    },
+    _trip("TRP-1001", "New York", "San Francisco", "tomorrow"),
+    _trip("TRP-1002", "Chicago", "Denver", "today"),
 ]
 
 
@@ -55,7 +61,30 @@ def list_tickets() -> list[dict[str, Any]]:
 
 
 def get_ticket(ticket_id: str) -> dict[str, Any] | None:
-    return next((t for t in TICKETS if t["id"] == ticket_id), None)
+    return next((trip for trip in TICKETS if trip["id"] == ticket_id), None)
+
+
+def create_trip(origin: str, destination: str, when_text: str) -> dict[str, Any]:
+    nums = []
+    for trip in TICKETS:
+        try:
+            nums.append(int(str(trip["id"]).split("-")[1]))
+        except (IndexError, ValueError):
+            continue
+    trip_id = f"TRP-{max(nums or [1000]) + 1}"
+    trip = _trip(trip_id, origin.strip(), destination.strip(), when_text.strip())
+    TICKETS.insert(0, trip)
+    return trip
+
+
+def set_assessment(ticket_id: str, *, risk: str, summary: str, evidence: dict[str, Any]) -> None:
+    trip = get_ticket(ticket_id)
+    if not trip:
+        return
+    trip["risk"] = risk
+    trip["summary"] = summary
+    trip["status"] = "assessed"
+    trip["evidence"] = evidence
 
 
 def thread(ticket_id: str) -> list[Message]:
@@ -76,8 +105,8 @@ def change_requests() -> list[dict[str, Any]]:
     return list(_CHANGE_REQUESTS)
 
 
-def message_dict(m: Message) -> dict[str, Any]:
-    return asdict(m)
+def message_dict(msg: Message) -> dict[str, Any]:
+    return asdict(msg)
 
 
 def postgres_ready() -> bool:

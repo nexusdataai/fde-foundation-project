@@ -1,59 +1,85 @@
-"""Shared incident tool implementations (API and MCP call into here)."""
+"""Travel tools. HTTP and MCP connectors call these functions."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from incident_copilot import store
-from incident_copilot.chapter_gate import at_least
-from incident_copilot.knowledge import retrieve
-
-USERS = {
-    "ops-oncall": {"name": "Priya Shah", "team": "SRE", "pager": "P1-rotation"},
-    "payments-sre": {"name": "Ken Adeyemi", "team": "Payments", "pager": "P0-payments"},
-    "identity": {"name": "Mina Cho", "team": "IAM", "pager": "P2-identity"},
-}
-
-PROCESSES = {
-    "INC-1042": {"service": "api-gateway", "cpu": "71%", "restarts": 2, "region": "prod-west"},
-    "INC-1048": {"service": "checkout-worker", "rss_mi": 490, "limit_mi": 512, "restarts": 18},
-    "INC-1051": {"service": "sso-proxy", "p99_ms": 8200, "error_rate": "12%"},
-}
+from incident_copilot.business.risk import score_trip
+from incident_copilot.data.metros import resolve_place, resolve_when
+from incident_copilot.knowledge.retrieve import retrieve
+from incident_copilot.tools import sources
 
 
-def lookup_user(assignee: str) -> dict[str, Any]:
-    return USERS.get(assignee, {"error": f"unknown assignee {assignee}"})
+def _codes(airports: str | list[str]) -> list[str]:
+    if isinstance(airports, str):
+        return [code.strip().upper() for code in airports.split(",") if code.strip()]
+    return [str(code).strip().upper() for code in airports if str(code).strip()]
 
 
-def get_process_info(ticket_id: str) -> dict[str, Any]:
-    return PROCESSES.get(ticket_id, {"error": f"no telemetry for {ticket_id}"})
+def resolve_route(origin: str, destination: str, when: str) -> dict[str, Any]:
+    try:
+        origin_place = resolve_place(origin)
+        dest_place = resolve_place(destination)
+        when_text, travel_date = resolve_when(when)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return {
+        "ok": True,
+        "error": None,
+        "origin": origin_place,
+        "destination": dest_place,
+        "when_text": when_text,
+        "travel_date": travel_date.isoformat(),
+    }
 
 
-def query_runbooks(query: str) -> dict[str, Any]:
-    return {"hits": retrieve(query, k=3)}
+def faa_airport_events(airports: str | list[str]) -> dict[str, Any]:
+    return sources.faa_airport_events(_codes(airports))
 
 
-def create_change_request(ticket_id: str, summary: str) -> dict[str, Any]:
-    return store.add_change_request({"ticket_id": ticket_id, "summary": summary, "status": "proposed"})
+def nws_forecast(airport: str, travel_date: str) -> dict[str, Any]:
+    return sources.nws_forecast(airport, travel_date)
+
+
+def nws_alerts(airport: str, travel_date: str) -> dict[str, Any]:
+    return sources.nws_alerts(airport, travel_date)
+
+
+def aviation_weather(airports: str | list[str]) -> dict[str, Any]:
+    return sources.aviation_weather(_codes(airports))
+
+
+def query_playbooks(query: str) -> dict[str, Any]:
+    try:
+        hits = retrieve(query, k=3)
+    except Exception as exc:
+        return {"ok": False, "error": str(exc), "hits": []}
+    slim = []
+    seen: set[str] = set()
+    for hit in hits:
+        source = str(hit.get("source") or "")
+        text = str(hit.get("text") or "").strip()
+        if not source or source in seen:
+            continue
+        if text.startswith("#") and "\n" not in text:
+            continue
+        seen.add(source)
+        slim.append({"source": source, "text": text[:500]})
+    return {"ok": True, "error": None, "hits": slim}
+
+
+def score_evidence(evidence: dict[str, Any]) -> dict[str, Any]:
+    return score_trip(evidence)
 
 
 def call_named(name: str, **kwargs: Any) -> Any:
-    ticket_id = str(kwargs.get("ticket_id") or "INC-0000")
-    if at_least(4):
-        from incident_copilot.tools import safety
-
-        gate = safety.validate_tool_call(name, dict(kwargs), ticket_id=ticket_id, actor="oncall")
-        if not gate.get("ok"):
-            return {
-                "error": gate.get("error", "safety_blocked"),
-                "safety": {k: v for k, v in gate.items() if k not in ("ok", "args")},
-            }
-        kwargs = gate["args"] or kwargs
     fns = {
-        "lookup_user": lookup_user,
-        "get_process_info": get_process_info,
-        "query_runbooks": query_runbooks,
-        "create_change_request": create_change_request,
+        "resolve_route": resolve_route,
+        "faa_airport_events": faa_airport_events,
+        "nws_forecast": nws_forecast,
+        "nws_alerts": nws_alerts,
+        "aviation_weather": aviation_weather,
+        "query_playbooks": query_playbooks,
     }
     fn = fns.get(name)
     if not fn:
@@ -63,8 +89,10 @@ def call_named(name: str, **kwargs: Any) -> Any:
 
 def catalog() -> list[dict[str, str]]:
     return [
-        {"name": "lookup_user", "desc": "Look up the on-call engineer for a ticket assignee."},
-        {"name": "get_process_info", "desc": "Fetch live-ish process / telemetry for a ticket."},
-        {"name": "query_runbooks", "desc": "Search runbooks (same corpus as RAG)."},
-        {"name": "create_change_request", "desc": "Open a proposed change request."},
+        {"name": "resolve_route", "desc": "Resolve two U.S. cities and a date to airports."},
+        {"name": "faa_airport_events", "desc": "FAA ground stops, delays, and closures."},
+        {"name": "nws_forecast", "desc": "National Weather Service forecast for an airport."},
+        {"name": "nws_alerts", "desc": "Active NWS alerts at an airport."},
+        {"name": "aviation_weather", "desc": "METAR flight category (VFR, MVFR, IFR, LIFR)."},
+        {"name": "query_playbooks", "desc": "Search disruption playbooks."},
     ]

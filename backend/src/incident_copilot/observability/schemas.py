@@ -4,38 +4,35 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError
 
 
-class ToolLookupUserArgs(BaseModel):
-    assignee: str = Field(min_length=1, max_length=64)
+class ToolRouteArgs(BaseModel):
+    origin: str = Field(min_length=2, max_length=80)
+    destination: str = Field(min_length=2, max_length=80)
+    when: str = Field(min_length=2, max_length=40)
 
 
-class ToolTicketArgs(BaseModel):
-    ticket_id: str = Field(pattern=r"^INC-\d{4}$")
+class ToolAirportsArgs(BaseModel):
+    airports: str = Field(min_length=3, max_length=80)
 
 
-class ToolRunbookQueryArgs(BaseModel):
+class ToolForecastArgs(BaseModel):
+    airport: str = Field(min_length=3, max_length=4)
+    travel_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class ToolPlaybookArgs(BaseModel):
     query: str = Field(min_length=1, max_length=500)
 
 
-class ToolChangeArgs(BaseModel):
-    ticket_id: str = Field(pattern=r"^INC-\d{4}$")
-    summary: str = Field(min_length=8, max_length=2000)
-
-    @field_validator("summary")
-    @classmethod
-    def summary_not_blank(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("summary must not be blank")
-        return v.strip()
-
-
 TOOL_ARG_MODELS: dict[str, type[BaseModel]] = {
-    "lookup_user": ToolLookupUserArgs,
-    "get_process_info": ToolTicketArgs,
-    "query_runbooks": ToolRunbookQueryArgs,
-    "create_change_request": ToolChangeArgs,
+    "resolve_route": ToolRouteArgs,
+    "faa_airport_events": ToolAirportsArgs,
+    "nws_forecast": ToolForecastArgs,
+    "nws_alerts": ToolForecastArgs,
+    "aviation_weather": ToolAirportsArgs,
+    "query_playbooks": ToolPlaybookArgs,
 }
 
 
@@ -57,10 +54,8 @@ def repair_tool_args(name: str, args: dict[str, Any]) -> tuple[dict[str, Any] | 
         val = repaired[key]
         if isinstance(val, str):
             repaired[key] = val.strip()
-    if name in ("get_process_info", "create_change_request") and "ticket_id" in repaired:
-        tid = str(repaired["ticket_id"]).upper()
-        if tid.startswith("INC") and "-" not in tid[3:]:
-            repaired["ticket_id"] = f"INC-{tid[3:]}"
+    if "airport" in repaired:
+        repaired["airport"] = str(repaired["airport"]).upper()
     return validate_tool_args(name, repaired)
 
 

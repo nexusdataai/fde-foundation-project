@@ -113,6 +113,61 @@ textarea { min-height: 72px; resize: vertical; }
 .rail h2 { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; margin: 18px 16px 8px; color: var(--muted); }
 pre { margin: 0 16px 16px; padding: 10px; background: var(--cream); border-radius: 10px; overflow: auto; font-size: 0.75rem; }
 .err { color: #9b1c1c; padding: 8px 18px; flex-shrink: 0; }
+.ticket small { display: block; }
+.ticket .when { margin-top: 2px; }
+.risk-pill {
+  display: inline-block;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+.risk-pill.high { background: #fde8e8; color: #9b1c1c; }
+.risk-pill.moderate { background: #fff4d6; color: #8a5a00; }
+.risk-pill.low { background: #e5f4ef; color: #1d4a40; }
+.risk-pill.pending { background: #eee; color: var(--muted); }
+.trip-form {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr 150px auto;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  align-items: end;
+  background: var(--card);
+}
+.trip-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.trip-form input { font: inherit; color: var(--ink); text-transform: none; letter-spacing: 0; font-weight: 400; }
+.bar-note { color: var(--muted); font-size: 0.78rem; }
+.risk-banner { flex-shrink: 0; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.risk-banner strong { letter-spacing: 0.04em; text-transform: uppercase; }
+.risk-banner p { margin: 4px 0 0; }
+.risk-banner.high { background: #fde8e8; }
+.risk-banner.moderate { background: #fff4d6; }
+.risk-banner.low { background: #e5f4ef; }
+.risk-banner.pending { background: transparent; }
+.evidence-block { margin: 0 16px 12px; padding: 10px; background: var(--cream); border-radius: 10px; font-size: 0.82rem; }
+.evidence-block h3 { margin: 0 0 6px; font-size: 0.78rem; }
+.evidence-block ul { margin: 0; padding-left: 18px; }
+.evidence-block li { margin: 4px 0; }
+.evidence-block .gap { color: #8a5a00; margin: 6px 0 0; }
+.rail-empty { margin: 0 16px 16px; color: var(--muted); font-size: 0.82rem; }
+@media (max-width: 980px) {
+  .app { grid-template-columns: 1fr; height: auto; max-height: none; overflow: auto; }
+  html, body, #root { height: auto; max-height: none; overflow: auto; }
+  .trip-form { grid-template-columns: 1fr; }
+  .side, .main, .rail { min-height: auto; }
+}
 
 .prompt-editor { padding: 0 12px 16px; }
 .prompt-editor-lede { font-size: 0.78rem; line-height: 1.4; color: var(--muted); margin: 0 4px 12px; }

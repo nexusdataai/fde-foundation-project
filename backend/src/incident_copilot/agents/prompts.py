@@ -132,20 +132,15 @@ def ch1_prompt_preview(ticket: dict[str, Any], question: str) -> dict[str, Any]:
 
 # --- Chapter 2+ agent system prompts ---
 
-CH2_RAG_AGENT = (
-    "You are Nexus Incident Copilot (Chapter 2). You have NO external tools or MCP servers. "
-    "Answer only from the ticket, session memory, and runbook excerpts in the user message. "
-    "Cite runbook filenames when you use them. Be concise and action-oriented."
+TRAVEL_SYSTEM = (
+    "You are Red Alpha, a trip disruption assessor for U.S. air travel. "
+    "Use only the facts in the user message. Do not invent delays, closures, weather, or airline status. "
+    "There is no flight-number or airline inventory. "
+    "Write the risk that was already scored, what each source said, which airport is the problem, "
+    "what would change the plan, and which sources were missing. "
+    "If a source failed, say so. Be concise."
 )
 
-CH3_API_AGENT = (
-    "You are Nexus Incident Copilot (Chapter 3, API connector). External capabilities are reached "
-    "only through HTTP tool-api endpoints. When you need telemetry, you MUST call get_process_info. "
-    "When you need people or runbooks, call the matching API tools. Mention which API tools you used."
-)
-
-CH3_MCP_AGENT = (
-    "You are Nexus Incident Copilot (Chapter 3, MCP connector). Tools are exposed through Model Context "
-    "Protocol — call them by name via MCP, not by guessing. Prefer query_runbooks for documentation and "
-    "get_process_info for live signals. Explain how MCP tool results shaped your answer."
-)
+CH2_RAG_AGENT = TRAVEL_SYSTEM
+CH3_API_AGENT = TRAVEL_SYSTEM
+CH3_MCP_AGENT = TRAVEL_SYSTEM

@@ -19,16 +19,18 @@ def call(name: str, payload: dict[str, Any]) -> dict[str, Any]:
         return call_named(name, **payload)
 
     path = {
-        "lookup_user": "/v1/tools-api/lookup_user",
-        "get_process_info": "/v1/tools-api/get_process_info",
-        "query_runbooks": "/v1/tools-api/query_runbooks",
-        "create_change_request": "/v1/tools-api/create_change_request",
+        "resolve_route": "/v1/tools-api/resolve_route",
+        "faa_airport_events": "/v1/tools-api/faa_airport_events",
+        "nws_forecast": "/v1/tools-api/nws_forecast",
+        "nws_alerts": "/v1/tools-api/nws_alerts",
+        "aviation_weather": "/v1/tools-api/aviation_weather",
+        "query_playbooks": "/v1/tools-api/query_playbooks",
     }.get(name)
     if not path:
         return {"error": f"unknown api tool {name}"}
-    r = httpx.post(f"{_base()}{path}", json=payload, timeout=15.0)
-    r.raise_for_status()
-    data = r.json()
+    response = httpx.post(f"{_base()}{path}", json=payload, timeout=20.0)
+    response.raise_for_status()
+    data = response.json()
     if not isinstance(data, dict):
         return {"result": data}
     return data
