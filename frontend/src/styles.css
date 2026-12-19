@@ -43,6 +43,9 @@ body {
   border-top: 1px solid var(--line);
   background: var(--cream);
 }
+.side-foot--stack { display: flex; flex-direction: column; gap: 8px; }
+.side-agent-btn--ghost { background: var(--card); font-weight: 500; }
+.bar-settings-btn { margin-left: auto; font-weight: 600; color: var(--pine); cursor: pointer; }
 .side-agent-btn {
   width: 100%;
   text-align: center;
@@ -248,3 +251,21 @@ pre { margin: 0 16px 16px; padding: 10px; background: var(--cream); border-radiu
   overflow: auto;
 }
 .prompt-modal-body .prompt-editor { padding: 16px 18px 20px; }
+
+.llm-settings-modal { max-width: 640px; width: 100%; }
+.llm-settings-lede { font-size: 0.82rem; line-height: 1.45; color: var(--muted); margin: 0 18px 12px; }
+.llm-settings-grid { display: grid; gap: 16px; padding: 0 18px; }
+.llm-fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; margin: 0; }
+.llm-fieldset legend { font-size: 0.78rem; font-weight: 700; padding: 0 6px; }
+.llm-label { display: grid; gap: 6px; font-size: 0.78rem; font-weight: 600; margin-bottom: 10px; }
+.llm-label input { width: 100%; }
+.llm-hint { font-size: 0.72rem; color: var(--muted); margin: 0 0 8px; line-height: 1.35; }
+.llm-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 18px 20px;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+}
+.muted { color: var(--muted); font-size: 0.82rem; padding: 0 18px; }

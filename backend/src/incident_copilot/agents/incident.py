@@ -11,7 +11,7 @@ from pydantic_ai.models.test import TestModel
 
 from incident_copilot import llm, store
 from incident_copilot.agents import prompts
-from incident_copilot.config import settings
+from incident_copilot import llm_settings
 from incident_copilot.data.memory import recall, remember
 from incident_copilot.knowledge import context_builder
 from incident_copilot.tools import api_connector
@@ -29,10 +29,10 @@ class IncidentDeps:
 
 
 def _resolve_model(model_id: str) -> str | TestModel:
-    if model_id == "claude" and settings.anthropic_api_key:
-        return "anthropic:claude-3-5-haiku-latest"
-    if model_id == "gpt" and settings.openai_api_key:
-        return "openai:gpt-4o-mini"
+    if model_id == "claude" and llm_settings.anthropic_api_key():
+        return f"anthropic:{llm_settings.anthropic_model()}"
+    if model_id == "gpt" and llm_settings.openai_api_key():
+        return f"openai:{llm_settings.openai_model()}"
     return TestModel()
 
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { LlmSettingsModal } from "./LlmSettingsModal";
 import { PromptEditor } from "./PromptEditor";
 
 type Ticket = {
@@ -43,6 +44,7 @@ export function App() {
   const [evalReport, setEvalReport] = useState<unknown>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [promptModalOpen, setPromptModalOpen] = useState(false);
+  const [llmSettingsOpen, setLlmSettingsOpen] = useState(false);
   const [knowledgeIndex, setKnowledgeIndex] = useState<{
     store?: string;
     documents?: { source: string; chunks: number; sha256?: string; indexed_at?: string }[];
@@ -190,9 +192,12 @@ export function App() {
           ))}
         </div>
         {ch1PromptModal ? (
-          <div className="side-foot">
+          <div className="side-foot side-foot--stack">
             <button type="button" className="side-agent-btn" onClick={() => setPromptModalOpen(true)}>
               Agent instructions
+            </button>
+            <button type="button" className="side-agent-btn side-agent-btn--ghost" onClick={() => setLlmSettingsOpen(true)}>
+              Model & API settings
             </button>
           </div>
         ) : null}
@@ -225,6 +230,9 @@ export function App() {
           <label>
             <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> compare both
           </label>
+          <button type="button" className="bar-settings-btn" onClick={() => setLlmSettingsOpen(true)}>
+            Settings
+          </button>
           {showKnowledge ? (
             <button type="button" onClick={() => void reindex()}>
               Reindex runbooks
@@ -282,6 +290,13 @@ export function App() {
           </>
         ) : null}
       </aside>
+
+      <LlmSettingsModal
+        apiBase={API_BASE}
+        open={llmSettingsOpen}
+        onClose={() => setLlmSettingsOpen(false)}
+        onSaved={() => void load(ticketId)}
+      />
 
       {promptModalOpen && ch1PromptModal ? (
         <div

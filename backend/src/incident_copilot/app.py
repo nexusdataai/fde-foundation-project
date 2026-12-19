@@ -22,7 +22,7 @@ from incident_copilot.knowledge.retrieve import chunk_count
 from incident_copilot.business import rules as business_rules
 from incident_copilot.observability import evals, guardrails, traces
 from incident_copilot.observability.logfire_setup import setup_logfire
-from incident_copilot import prompt_settings
+from incident_copilot import llm_settings, prompt_settings
 from incident_copilot.store import Message
 from incident_copilot.tools.api_router import router as tools_api_router
 from incident_copilot.tools.core import catalog
@@ -122,6 +122,13 @@ class PromptResetIn(BaseModel):
     fields: list[str] | None = None
 
 
+class LlmSettingsIn(BaseModel):
+    anthropic_api_key: str | None = None
+    openai_api_key: str | None = None
+    anthropic_model: str | None = None
+    openai_model: str | None = None
+
+
 def _ch1_ticket(ticket_id: str | None) -> dict[str, Any]:
     tid = (ticket_id or "").strip() or "INC-1042"
     return store.get_ticket(tid) or {"id": tid}
@@ -155,6 +162,21 @@ def put_prompt_settings(
         from fastapi import HTTPException
 
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/v1/llm/settings")
+def get_llm_settings() -> dict[str, Any]:
+    return llm_settings.get_settings_payload()
+
+
+@app.put("/v1/llm/settings")
+def put_llm_settings(body: LlmSettingsIn) -> dict[str, Any]:
+    return llm_settings.save_settings(body.model_dump(exclude_unset=True))
+
+
+@app.post("/v1/llm/settings/reset")
+def reset_llm_settings() -> dict[str, Any]:
+    return llm_settings.clear_file_overrides()
 
 
 @app.post("/v1/prompt/settings/reset")

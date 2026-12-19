@@ -5,16 +5,11 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 
-from incident_copilot.config import settings
-
-MODELS = [
-    {"id": "claude", "label": "Claude (Anthropic)", "live": bool(settings.anthropic_api_key)},
-    {"id": "gpt", "label": "GPT (OpenAI)", "live": bool(settings.openai_api_key)},
-]
+from incident_copilot import llm_settings
 
 
 def list_models() -> list[dict[str, str | bool]]:
-    return MODELS
+    return llm_settings.get_settings_payload()["models"]
 
 
 def complete(model: str, prompt: str, system: str) -> str:
@@ -24,10 +19,10 @@ def complete(model: str, prompt: str, system: str) -> str:
 
 
 def stream_complete(model: str, prompt: str, system: str) -> Iterator[str]:
-    if model == "claude" and settings.anthropic_api_key:
+    if model == "claude" and llm_settings.anthropic_api_key():
         yield from _anthropic(prompt, system)
         return
-    if model == "gpt" and settings.openai_api_key:
+    if model == "gpt" and llm_settings.openai_api_key():
         yield from _openai(prompt, system)
         return
     yield from _mock(model, prompt, system)
@@ -58,12 +53,12 @@ def _anthropic(prompt: str, system: str) -> Iterator[str]:
             "POST",
             "https://api.anthropic.com/v1/messages",
             headers={
-                "x-api-key": settings.anthropic_api_key,
+                "x-api-key": llm_settings.anthropic_api_key(),
                 "anthropic-version": "2023-06-01",
                 "content-type": "application/json",
             },
             json={
-                "model": "claude-3-5-haiku-latest",
+                "model": llm_settings.anthropic_model(),
                 "max_tokens": 800,
                 "system": system,
                 "stream": True,
@@ -92,9 +87,9 @@ def _openai(prompt: str, system: str) -> Iterator[str]:
         with client.stream(
             "POST",
             "https://api.openai.com/v1/chat/completions",
-            headers={"Authorization": f"Bearer {settings.openai_api_key}"},
+            headers={"Authorization": f"Bearer {llm_settings.openai_api_key()}"},
             json={
-                "model": "gpt-4o-mini",
+                "model": llm_settings.openai_model(),
                 "stream": True,
                 "messages": [
                     {"role": "system", "content": system},

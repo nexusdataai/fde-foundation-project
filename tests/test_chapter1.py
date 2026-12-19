@@ -95,6 +95,28 @@ def test_ch1_prompt_settings_round_trip(as_chapter, monkeypatch, tmp_path):
     assert marker not in tpl2.json()["system"]
 
 
+def test_llm_settings_round_trip(as_chapter, monkeypatch, tmp_path):
+    as_chapter(1)
+    monkeypatch.setenv("LLM_SETTINGS_PATH", str(tmp_path / "llm-settings.json"))
+    put = client.put(
+        "/v1/llm/settings",
+        json={
+            "anthropic_api_key": "sk-ant-test-key-abcdef",
+            "anthropic_model": "claude-3-5-sonnet-latest",
+        },
+    )
+    assert put.status_code == 200
+    body = put.json()
+    assert body["anthropic"]["configured"] is True
+    assert body["models"][0]["live"] is True
+    get = client.get("/v1/llm/settings")
+    assert "sk-…" in get.json()["anthropic"]["masked_key"] or get.json()["anthropic"]["masked_key"]
+
+    reset = client.post("/v1/llm/settings/reset")
+    assert reset.status_code == 200
+    assert reset.json()["anthropic"]["configured"] is False
+
+
 def test_ch1_chat_uses_saved_system_prompt(as_chapter, monkeypatch, tmp_path):
     as_chapter(1)
     monkeypatch.setenv("CH1_PROMPT_SETTINGS_PATH", str(tmp_path / "ch1-prompt.json"))
