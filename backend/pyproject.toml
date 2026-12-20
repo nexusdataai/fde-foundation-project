@@ -24,7 +24,18 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project.scripts]
-incident-copilot-serve = "incident_copilot.serve:main"
+incident-copilot-serve = "serve:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+package-dir = {"" = "src"}
+py-modules = [
+  "app",
+  "chapter_gate",
+  "config",
+  "llm",
+  "llm_settings",
+  "prompt_settings",
+  "serve",
+  "store",
+  "version",
+]

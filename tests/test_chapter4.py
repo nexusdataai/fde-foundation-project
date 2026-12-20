@@ -2,11 +2,11 @@
 
 from fastapi.testclient import TestClient
 
-from incident_copilot.app import app
-from incident_copilot.knowledge import ingest
-from incident_copilot.business import rules
-from incident_copilot.observability import evals, guardrails, schemas, traces
-from incident_copilot.tools import core, safety
+from app import app
+from knowledge import ingest
+from business import rules
+from observability import evals, guardrails, schemas, traces
+from tools import core, safety
 
 client = TestClient(app)
 

@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from incident_copilot.app import app
+from app import app
 
 client = TestClient(app)
 
@@ -128,7 +128,7 @@ def test_ch1_chat_uses_saved_system_prompt(as_chapter, monkeypatch, tmp_path):
         seen.append(system)
         yield "chunk"
 
-    monkeypatch.setattr("incident_copilot.llm.stream_complete", fake_stream)
+    monkeypatch.setattr("llm.stream_complete", fake_stream)
     r = client.post(
         "/v1/chat",
         json={"ticket_id": "INC-1042", "message": "hi", "model": "claude", "compare": False, "use_agent": False},

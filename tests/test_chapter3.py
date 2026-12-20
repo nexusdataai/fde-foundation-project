@@ -1,7 +1,7 @@
 """Chapter 3 — API vs MCP tool connectors."""
 
-from incident_copilot.agents.incident import run_tool_agent
-from incident_copilot.knowledge import ingest
+from agents.incident import run_tool_agent
+from knowledge import ingest
 
 
 def test_inc_1048_api_connector(as_chapter):

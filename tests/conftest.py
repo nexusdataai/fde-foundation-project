@@ -13,7 +13,7 @@ def inline_tools_api(monkeypatch):
 @pytest.fixture
 def as_chapter(monkeypatch):
     def _set(n: int):
-        monkeypatch.setattr("incident_copilot.version.foundation_chapter", lambda default=5: n)
-        monkeypatch.setattr("incident_copilot.chapter_gate.foundation_chapter", lambda default=5: n)
+        monkeypatch.setattr("version.foundation_chapter", lambda default=5: n)
+        monkeypatch.setattr("chapter_gate.foundation_chapter", lambda default=5: n)
 
     return _set

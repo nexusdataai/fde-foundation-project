@@ -2,8 +2,8 @@
 
 from fastapi.testclient import TestClient
 
-from incident_copilot.app import app
-from incident_copilot.knowledge import ingest
+from app import app
+from knowledge import ingest
 
 client = TestClient(app)
 

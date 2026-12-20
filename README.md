@@ -27,7 +27,7 @@ cd backend
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e .
 export PYTHONPATH=src
-uvicorn incident_copilot.app:app --reload --port 8100   # laptop only; omit --reload in Nexus lab pods
+uvicorn app:app --reload --port 8100   # laptop only; omit --reload in Nexus lab pods; cd backend && export PYTHONPATH=src
 
 cd ../frontend && npm install && npm run dev
 ```
