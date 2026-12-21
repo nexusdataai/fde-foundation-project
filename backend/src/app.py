@@ -47,6 +47,7 @@ app.add_middleware(
 )
 
 _tools_api_mounted = False
+_rag_index_on_startup = False
 
 
 class ChatIn(BaseModel):
@@ -60,8 +61,17 @@ class ChatIn(BaseModel):
 
 @app.on_event("startup")
 def _startup() -> None:
-    global _tools_api_mounted
-    ingest()
+    global _tools_api_mounted, _rag_index_on_startup
+    if settings.startup_ingest:
+        n = ingest()
+        _rag_index_on_startup = True
+        print(f"[startup] RAG ingest complete — {n} chunks indexed", flush=True)
+    else:
+        print(
+            "[startup] RAG ingest skipped (INCIDENT_COPILOT_STARTUP_INGEST=0) — "
+            "runbooks stay empty until reindex",
+            flush=True,
+        )
     if at_least(3) and not _tools_api_mounted:
         app.include_router(tools_api_router)
         _tools_api_mounted = True
@@ -83,6 +93,8 @@ def health() -> dict[str, Any]:
         "rag_store": indexing_status().get("store", "unknown"),
         "pgvector": pgvector_store.ready(),
         "orchestration": "pydantic-ai" if ch >= 2 else "direct-llm",
+        "startup_ingest": settings.startup_ingest,
+        "rag_index_on_startup": _rag_index_on_startup,
     }
     if ch >= 3:
         body["tool_connectors"] = ["api", "mcp"]
