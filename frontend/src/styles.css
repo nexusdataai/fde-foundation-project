@@ -58,6 +58,33 @@ body {
 .side-agent-btn:hover { background: #e2f0eb; }
 .rail { border-right: 1px solid var(--line); background: var(--card); overflow: auto; }
 .rail { border-right: none; border-left: 1px solid var(--line); }
+.rail h2, .rail h3 { font-size: 0.95rem; margin: 16px 14px 6px; }
+.rag-panel { padding: 0 12px 16px; }
+.rag-panel__lede { font-size: 0.82rem; color: var(--muted); line-height: 1.45; margin: 0 14px 12px; }
+.rag-panel__label { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; }
+.rag-panel__preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.rag-preset {
+  font-size: 0.78rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--cream); cursor: pointer;
+}
+.rag-preset.is-on { border-color: var(--pine); background: #eef6f3; font-weight: 600; }
+.rag-panel__meta { display: block; font-size: 0.78rem; color: var(--muted); margin: 6px 0 10px; line-height: 1.4; }
+.rag-panel__btn-row { display: flex; gap: 8px; margin-top: 8px; }
+.rag-doc-list, .rag-hit-list { margin: 0 14px 12px; padding-left: 1.1rem; font-size: 0.8rem; line-height: 1.45; }
+.rag-hit-preview { margin-top: 4px; color: var(--muted); font-size: 0.76rem; }
+.rag-policy-pre {
+  margin: 0 14px 12px;
+  padding: 8px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  max-height: 220px;
+  overflow: auto;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .brand { flex-shrink: 0; padding: 20px 18px 8px; }
 .brand h1 { font-size: 1.1rem; margin: 0; }
 .brand p { margin: 6px 0 0; color: var(--muted); font-size: 0.82rem; }

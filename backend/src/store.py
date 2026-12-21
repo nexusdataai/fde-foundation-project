@@ -2,38 +2,42 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from config import settings
 
-TICKETS: list[dict[str, Any]] = [
-    {
-        "id": "INC-1042",
-        "title": "api-gateway 5xx spike in prod-west",
-        "severity": "SEV-2",
-        "status": "open",
-        "assignee": "ops-oncall",
-        "summary": "Latency p99 jumped from 180ms to 2.4s. Error budget burn 14% in 20 minutes.",
-    },
-    {
-        "id": "INC-1048",
-        "title": "checkout-worker OOMKill loop",
-        "severity": "SEV-1",
-        "status": "open",
-        "assignee": "payments-sre",
-        "summary": "Pod restarting every 90s after a deploy. Memory limit 512Mi, RSS 490Mi before kill.",
-    },
-    {
-        "id": "INC-1051",
-        "title": "SSO login timeouts",
-        "severity": "SEV-3",
-        "status": "investigating",
-        "assignee": "identity",
-        "summary": "IdP round-trip > 8s for 12% of logins. Certificates rotate tonight.",
-    },
-]
+
+def _tickets_path() -> Path:
+    here = Path(__file__).resolve()
+    return here.parents[2] / "data" / "tickets.json"
+
+
+def _load_tickets() -> list[dict[str, Any]]:
+    path = _tickets_path()
+    if path.is_file():
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(raw, list) and raw:
+            return raw
+    return [
+        {
+            "id": "INC-1042",
+            "kind": "incident",
+            "category": "api-gateway",
+            "runbook": "api-gateway-5xx.md",
+            "title": "api-gateway 5xx spike in prod-west",
+            "severity": "SEV-2",
+            "status": "open",
+            "assignee": "ops-oncall",
+            "summary": "Latency p99 jumped from 180ms to 2.4s. Error budget burn 14% in 20 minutes.",
+        },
+    ]
+
+
+TICKETS: list[dict[str, Any]] = _load_tickets()
 
 
 @dataclass

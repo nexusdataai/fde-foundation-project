@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { LlmSettingsModal } from "./LlmSettingsModal";
 import { PromptEditor } from "./PromptEditor";
+import { RagKnowledgePanel } from "./RagKnowledgePanel";
 
 type Ticket = {
   id: string;
@@ -10,6 +11,23 @@ type Ticket = {
   status: string;
   assignee: string;
   summary: string;
+  kind?: string;
+  category?: string;
+  runbook?: string;
+};
+type RagSettingsPayload = {
+  effective?: { chunk_max_chars: number; chunk_overlap_chars: number; retrieve_top_k: number };
+  presets?: Record<string, { chunk_max_chars: number; chunk_overlap_chars: number; retrieve_top_k: number }>;
+};
+type RetrievePreview = {
+  retrieve_query?: string;
+  hits?: {
+    source: string;
+    chunk_index: number;
+    char_len: number;
+    score?: number;
+    preview: string;
+  }[];
 };
 type ToolTrace = { tool: string; connection?: string };
 type Msg = {
@@ -47,9 +65,20 @@ export function App() {
   const [llmSettingsOpen, setLlmSettingsOpen] = useState(false);
   const [knowledgeIndex, setKnowledgeIndex] = useState<{
     store?: string;
-    documents?: { source: string; chunks: number; sha256?: string; indexed_at?: string }[];
+    documents?: {
+      source: string;
+      chunks: number;
+      avg_char_len?: number;
+      max_char_len?: number;
+      sha256?: string;
+      indexed_at?: string;
+    }[];
     total_chunks?: number;
+    rag_settings?: { chunk_max_chars: number; chunk_overlap_chars: number; retrieve_top_k: number };
   } | null>(null);
+  const [ragSettings, setRagSettings] = useState<RagSettingsPayload | null>(null);
+  const [retrievePreview, setRetrievePreview] = useState<RetrievePreview | null>(null);
+  const [ragBusy, setRagBusy] = useState(false);
 
   const chapter = health?.chapter ?? 1;
   const showAgent = chapter >= 2;
@@ -80,15 +109,43 @@ export function App() {
       setTraces([]);
     }
     if (ch >= 2) {
-      setKnowledgeIndex(await api("/v1/knowledge/index"));
+      const [idx, rag] = await Promise.all([api("/v1/knowledge/index"), api("/v1/knowledge/settings")]);
+      setKnowledgeIndex(idx);
+      setRagSettings(rag);
     } else {
       setKnowledgeIndex(null);
+      setRagSettings(null);
+      setRetrievePreview(null);
     }
   };
 
   const reindex = async () => {
     setKnowledgeIndex(await api("/v1/knowledge/reindex", { method: "POST" }));
     await load(ticketId);
+  };
+
+  const applyRagPreset = async (name: string) => {
+    setRagBusy(true);
+    try {
+      const rag = await api(`/v1/knowledge/settings/preset/${name}`, { method: "POST" });
+      setRagSettings(rag);
+      setKnowledgeIndex(await api("/v1/knowledge/reindex", { method: "POST" }));
+    } finally {
+      setRagBusy(false);
+    }
+  };
+
+  const previewRetrieval = async () => {
+    setRagBusy(true);
+    try {
+      const q = new URLSearchParams({
+        ticket_id: ticketId,
+        message: draft,
+      });
+      setRetrievePreview(await api(`/v1/knowledge/retrieve-preview?${q}`));
+    } finally {
+      setRagBusy(false);
+    }
   };
 
   useEffect(() => {
@@ -186,8 +243,13 @@ export function App() {
             >
               <b>
                 {t.id} · {t.severity}
+                {t.kind === "change" ? " · CHG" : ""}
               </b>
-              <small>{t.title}</small>
+              <small>
+                {t.category ? `${t.category} · ` : ""}
+                {t.title}
+                {t.runbook ? ` · ${t.runbook}` : ""}
+              </small>
             </button>
           ))}
         </div>
@@ -276,10 +338,18 @@ export function App() {
           </>
         ) : null}
         {showKnowledge ? (
-          <>
-            <h2>Document index</h2>
-            <pre>{JSON.stringify(knowledgeIndex, null, 2)}</pre>
-          </>
+          <RagKnowledgePanel
+            apiBase={API_BASE}
+            ticketId={ticketId}
+            draftMessage={draft}
+            knowledgeIndex={knowledgeIndex}
+            ragSettings={ragSettings}
+            retrievePreview={retrievePreview}
+            ragBusy={ragBusy}
+            onPreset={(name) => void applyRagPreset(name)}
+            onReindex={() => void reindex()}
+            onPreview={() => void previewRetrieval()}
+          />
         ) : null}
         {showObservability ? (
           <>

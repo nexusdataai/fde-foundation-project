@@ -17,8 +17,16 @@ from chapter_gate import at_least, chapter
 from config import settings
 from data.memory import recall, remember
 from data import pgvector as pgvector_store
-from knowledge import context_builder, indexing_status, ingest
+from knowledge import (
+    context_builder,
+    indexing_status,
+    ingest,
+    list_chunks_for_source,
+    preview_retrieval,
+)
+from knowledge.retrieve import assembled_context
 from knowledge.retrieve import chunk_count
+import rag_settings
 from business import rules as business_rules
 from observability import evals, guardrails, traces
 from observability.logfire_setup import setup_logfire
@@ -243,6 +251,94 @@ def knowledge_reindex() -> dict[str, Any]:
         return {"error": "knowledge indexing from chapter-2 tag"}
     n = ingest()
     return {"indexed_chunks": n, **indexing_status()}
+
+
+class RagSettingsIn(BaseModel):
+    chunk_max_chars: int | None = None
+    chunk_overlap_chars: int | None = None
+    retrieve_top_k: int | None = None
+
+
+@app.get("/v1/knowledge/settings")
+def knowledge_settings() -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "knowledge settings from chapter-2 tag"}
+    return rag_settings.get_payload()
+
+
+@app.put("/v1/knowledge/settings")
+def knowledge_settings_put(body: RagSettingsIn) -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "knowledge settings from chapter-2 tag"}
+    eff = rag_settings.save(body.model_dump(exclude_none=True))
+    return {"effective": eff, **rag_settings.get_payload()}
+
+
+@app.post("/v1/knowledge/settings/preset/{name}")
+def knowledge_settings_preset(name: str) -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "knowledge settings from chapter-2 tag"}
+    eff = rag_settings.apply_preset(name)
+    return {"effective": eff, **rag_settings.get_payload()}
+
+
+@app.post("/v1/knowledge/settings/reset")
+def knowledge_settings_reset() -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "knowledge settings from chapter-2 tag"}
+    rag_settings.reset()
+    return rag_settings.get_payload()
+
+
+@app.get("/v1/knowledge/retrieve-preview")
+def knowledge_retrieve_preview(
+    ticket_id: str = "INC-1042",
+    message: str = "What should I check in the first five minutes?",
+    k: int | None = None,
+) -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "retrieve preview from chapter-2 tag"}
+    return preview_retrieval(ticket_id, message, k=k)
+
+
+@app.get("/v1/knowledge/chunks/{source}")
+def knowledge_chunks(source: str, limit: int = 40) -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "knowledge chunks from chapter-2 tag"}
+    return {"source": source, "chunks": list_chunks_for_source(source, limit=limit)}
+
+
+@app.get("/v1/knowledge/assembled-context")
+def knowledge_assembled_context(
+    ticket_id: str = "INC-1042",
+    message: str = "What should I check in the first five minutes?",
+) -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "assembled context from chapter-2 tag"}
+    return assembled_context(ticket_id, message)
+
+
+@app.get("/v1/agent/policy")
+def agent_policy() -> dict[str, Any]:
+    ch = chapter()
+    if ch < 2:
+        return {"error": "agent policy from chapter-2 tag", "chapter": ch}
+    if ch == 2:
+        return {
+            "chapter": ch,
+            "system_prompt": prompts.CH2_RAG_AGENT,
+            "notes": "Chapter 2: retrieval is pre-injected into the user message; no MCP/HTTP tools.",
+        }
+    if ch >= 3:
+        return {
+            "chapter": ch,
+            "system_prompts": {
+                "api": prompts.CH3_API_AGENT,
+                "mcp": prompts.CH3_MCP_AGENT,
+            },
+            "notes": "Chapter 3+: tool connectors active; see tool_connection on chat.",
+        }
+    return {"chapter": ch}
 
 
 @app.get("/v1/tools")
