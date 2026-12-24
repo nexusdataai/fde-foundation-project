@@ -25,14 +25,16 @@ git fetch --tags origin && git checkout chapter-1   # match your module
 ```bash
 cd backend
 python3.12 -m venv .venv && source .venv/bin/activate
-pip install -e .
+python -m pip install -U pip && python -m pip install -e .
 export PYTHONPATH=src
-uvicorn app:app --reload --port 8100   # laptop only; omit --reload in Nexus lab pods; cd backend && export PYTHONPATH=src
+python -m uvicorn app:app --reload --host 127.0.0.1 --port 8100
 
 cd ../frontend && npm install && npm run dev
 ```
 
-In a **browser lab** pod, run without `--reload` (or `incident-copilot-serve` after `pip install -e .`). With reload enabled, uvicorn can fail with `PermissionError` on signal handling.
+**Windows:** use `scripts/install-editable.cmd` (Command Prompt) or `scripts/install-editable.ps1` (PowerShell), then `set PYTHONPATH=src` and `python -m serve` with `UVICORN_RELOAD=1`. If `uvicorn` is not recognized, always use `python -m uvicorn` or `python -m serve` — do not install uvicorn alone without `requirements.txt`.
+
+In a **browser lab** pod, run without `--reload` (or `python -m serve` after install). With reload enabled on some hosts, uvicorn can fail with `PermissionError` on signal handling.
 
 ## Full stack (Chapter 5)
 

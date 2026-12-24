@@ -35,7 +35,11 @@ py-modules = [
   "llm",
   "llm_settings",
   "prompt_settings",
+  "rag_settings",
   "serve",
   "store",
   "version",
 ]
+
+[tool.setuptools.packages.find]
+where = ["src"]
