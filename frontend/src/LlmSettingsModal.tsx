@@ -26,6 +26,54 @@ export function LlmSettingsModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="nx-drawer-backdrop"
+      role="presentation"
+      onClick={onClose}
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+    >
+      <aside
+        className="nx-drawer nx-drawer--narrow"
+        role="dialog"
+        aria-labelledby="llm-settings-title"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="nx-drawer-top">
+          <h2 id="llm-settings-title">Model & API settings</h2>
+          <button type="button" className="nx-btn nx-btn--ghost" onClick={onClose}>
+            Close
+          </button>
+        </header>
+        <div className="nx-drawer-panel nx-drawer-panel--solo">
+          <LlmSettingsPanel apiBase={apiBase} onSaved={onSaved} onSavedClose={onClose} />
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+export function LlmSettingsPanel({
+  apiBase,
+  onSaved,
+  onSavedClose,
+}: {
+  apiBase: string;
+  onSaved: () => void;
+  onSavedClose?: () => void;
+}) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
@@ -54,17 +102,8 @@ export function LlmSettingsModal({
   }, [apiBase]);
 
   useEffect(() => {
-    if (open) void load();
-  }, [open, load]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    void load();
+  }, [load]);
 
   async function save() {
     setSaving(true);
@@ -84,7 +123,7 @@ export function LlmSettingsModal({
       if (!res.ok) throw new Error(`Save failed (${res.status})`);
       await load();
       onSaved();
-      onClose();
+      onSavedClose?.();
     } catch (e) {
       setErr(String(e));
     } finally {
@@ -107,122 +146,95 @@ export function LlmSettingsModal({
     }
   }
 
-  if (!open) return null;
-
   return (
-    <div
-      className="prompt-modal-backdrop"
-      role="presentation"
-      onClick={onClose}
-      onKeyDown={(e) => e.key === "Escape" && onClose()}
-    >
-      <div
-        className="prompt-modal llm-settings-modal"
-        role="dialog"
-        aria-labelledby="llm-settings-title"
-        aria-modal="true"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className="prompt-modal-head">
-          <h2 id="llm-settings-title">Model & API settings</h2>
-          <button type="button" className="prompt-modal-close" onClick={onClose}>
-            Close
-          </button>
-        </header>
-        <div className="prompt-modal-body">
-          <p className="llm-settings-lede">
-            Keys are saved in your lab workspace only (not committed to git). When a key is set, the model dropdown
-            switches from <strong>mock</strong> to <strong>live</strong> for that provider.
-          </p>
-          {loading ? <p className="muted">Loading…</p> : null}
-          {err ? <div className="err">{err}</div> : null}
-          {meta && !loading ? (
-            <div className="llm-settings-grid">
-              <fieldset className="llm-fieldset">
-                <legend>Anthropic (Claude)</legend>
-                <label className="llm-label">
-                  API key
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    placeholder={meta.anthropic.masked_key ? `Current: ${meta.anthropic.masked_key}` : "sk-ant-…"}
-                    value={anthropicKey}
-                    onChange={(e) => setAnthropicKey(e.target.value)}
-                    disabled={meta.anthropic.source === "env"}
-                  />
-                </label>
-                {meta.anthropic.source === "env" ? (
-                  <p className="llm-hint">Key loaded from server environment (.env).</p>
-                ) : (
-                  <p className="llm-hint">Leave blank to keep the saved key.</p>
-                )}
-                <label className="llm-label">
-                  Model ID
-                  <input
-                    type="text"
-                    value={anthropicModel}
-                    onChange={(e) => setAnthropicModel(e.target.value)}
-                    placeholder={meta.anthropic.default_model}
-                  />
-                </label>
-                <p className="llm-hint">
-                  Status: {meta.anthropic.configured ? "live API" : "mock"} · default{" "}
-                  {meta.anthropic.default_model}
-                </p>
-              </fieldset>
+    <>
+      <p className="llm-settings-lede">
+        Keys are saved in your lab workspace only (not committed to git). When a key is set, the model dropdown switches
+        from <strong>mock</strong> to <strong>live</strong> for that provider.
+      </p>
+      {loading ? <p className="muted">Loading…</p> : null}
+      {err ? <div className="err">{err}</div> : null}
+      {meta && !loading ? (
+        <div className="llm-settings-grid">
+          <fieldset className="llm-fieldset">
+            <legend>Anthropic (Claude)</legend>
+            <label className="llm-label">
+              API key
+              <input
+                type="password"
+                autoComplete="off"
+                placeholder={meta.anthropic.masked_key ? `Current: ${meta.anthropic.masked_key}` : "sk-ant-…"}
+                value={anthropicKey}
+                onChange={(e) => setAnthropicKey(e.target.value)}
+                disabled={meta.anthropic.source === "env"}
+              />
+            </label>
+            {meta.anthropic.source === "env" ? (
+              <p className="llm-hint">Key loaded from server environment (.env).</p>
+            ) : (
+              <p className="llm-hint">Leave blank to keep the saved key.</p>
+            )}
+            <label className="llm-label">
+              Model ID
+              <input
+                type="text"
+                value={anthropicModel}
+                onChange={(e) => setAnthropicModel(e.target.value)}
+                placeholder={meta.anthropic.default_model}
+              />
+            </label>
+            <p className="llm-hint">
+              Status: {meta.anthropic.configured ? "live API" : "mock"} · default {meta.anthropic.default_model}
+            </p>
+          </fieldset>
 
-              <fieldset className="llm-fieldset">
-                <legend>OpenAI (GPT)</legend>
-                <label className="llm-label">
-                  API key
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    placeholder={meta.openai.masked_key ? `Current: ${meta.openai.masked_key}` : "sk-…"}
-                    value={openaiKey}
-                    onChange={(e) => setOpenaiKey(e.target.value)}
-                    disabled={meta.openai.source === "env"}
-                  />
-                </label>
-                {meta.openai.source === "env" ? (
-                  <p className="llm-hint">Key loaded from server environment (.env).</p>
-                ) : (
-                  <p className="llm-hint">Leave blank to keep the saved key.</p>
-                )}
-                <label className="llm-label">
-                  Model ID
-                  <input
-                    type="text"
-                    value={openaiModel}
-                    onChange={(e) => setOpenaiModel(e.target.value)}
-                    placeholder={meta.openai.default_model}
-                  />
-                </label>
-                <p className="llm-hint">
-                  Status: {meta.openai.configured ? "live API" : "mock"} · default {meta.openai.default_model}
-                </p>
-              </fieldset>
-            </div>
-          ) : null}
-
-          <div className="llm-settings-actions">
-            <button type="button" className="primary" disabled={saving || loading} onClick={() => void save()}>
-              {saving ? "Saving…" : "Save settings"}
-            </button>
-            <button
-              type="button"
-              disabled={
-                saving ||
-                loading ||
-                (!meta?.anthropic.has_file_override && !meta?.openai.has_file_override)
-              }
-              onClick={() => void clearStoredKeys()}
-            >
-              Clear saved keys
-            </button>
-          </div>
+          <fieldset className="llm-fieldset">
+            <legend>OpenAI (GPT)</legend>
+            <label className="llm-label">
+              API key
+              <input
+                type="password"
+                autoComplete="off"
+                placeholder={meta.openai.masked_key ? `Current: ${meta.openai.masked_key}` : "sk-…"}
+                value={openaiKey}
+                onChange={(e) => setOpenaiKey(e.target.value)}
+                disabled={meta.openai.source === "env"}
+              />
+            </label>
+            {meta.openai.source === "env" ? (
+              <p className="llm-hint">Key loaded from server environment (.env).</p>
+            ) : (
+              <p className="llm-hint">Leave blank to keep the saved key.</p>
+            )}
+            <label className="llm-label">
+              Model ID
+              <input
+                type="text"
+                value={openaiModel}
+                onChange={(e) => setOpenaiModel(e.target.value)}
+                placeholder={meta.openai.default_model}
+              />
+            </label>
+            <p className="llm-hint">
+              Status: {meta.openai.configured ? "live API" : "mock"} · default {meta.openai.default_model}
+            </p>
+          </fieldset>
         </div>
+      ) : null}
+
+      <div className="llm-settings-actions">
+        <button type="button" className="nx-btn nx-btn--primary" disabled={saving || loading} onClick={() => void save()}>
+          {saving ? "Saving…" : "Save settings"}
+        </button>
+        <button
+          type="button"
+          className="nx-btn"
+          disabled={saving || loading || (!meta?.anthropic.has_file_override && !meta?.openai.has_file_override)}
+          onClick={() => void clearStoredKeys()}
+        >
+          Clear saved keys
+        </button>
       </div>
-    </div>
+    </>
   );
 }
