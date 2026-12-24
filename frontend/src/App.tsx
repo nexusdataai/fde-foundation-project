@@ -1,19 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { AppNav } from "./AppNav";
+import { CopilotChat } from "./CopilotChat";
+import { IncidentTable } from "./IncidentTable";
 import { RagKnowledgePanel } from "./RagKnowledgePanel";
 import { SettingsDrawer, type SettingsSection } from "./SettingsDrawer";
+import type { Health, Msg, Model, NavView, Ticket } from "./types";
 
-type Ticket = {
-  id: string;
-  title: string;
-  severity: string;
-  status: string;
-  assignee: string;
-  summary: string;
-  kind?: string;
-  category?: string;
-  runbook?: string;
-};
 type RagSettingsPayload = {
   effective?: { chunk_max_chars: number; chunk_overlap_chars: number; retrieve_top_k: number };
   presets?: Record<string, { chunk_max_chars: number; chunk_overlap_chars: number; retrieve_top_k: number }>;
@@ -28,36 +21,16 @@ type RetrievePreview = {
     preview: string;
   }[];
 };
-type ToolTrace = { tool: string; connection?: string };
-type Msg = {
-  role: string;
-  content: string;
-  model?: string | null;
-  citations?: string[];
-  tools?: ToolTrace[];
-};
-type Model = { id: string; label: string; live: boolean };
-type Health = {
-  chapter?: number;
-  orchestration?: string;
-  rag_store?: string;
-  pgvector?: boolean;
-  runbooks?: number;
-  tool_connectors?: string[];
-};
-
-type WorkspaceTab = "copilot" | "knowledge" | "diagnostics";
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, "") ?? "";
 const api = (path: string, init?: RequestInit) => fetch(`${API_BASE}${path}`, init).then((r) => r.json());
 
-function severityClass(sev: string) {
-  const s = sev.toUpperCase();
-  if (s.includes("1")) return "nx-sev nx-sev--1";
-  if (s.includes("2")) return "nx-sev nx-sev--2";
-  if (s.includes("3")) return "nx-sev nx-sev--3";
-  return "nx-sev nx-sev--4";
-}
+const NAV_CRUMB: Record<NavView, string> = {
+  incidents: "Incidents",
+  copilot: "Copilot",
+  knowledge: "Knowledge",
+  diagnostics: "Diagnostics",
+};
 
 function DiagnosticsPanel({
   health,
@@ -82,7 +55,10 @@ function DiagnosticsPanel({
   ];
   return (
     <div className="nx-diagnostics">
-      <p className="nx-panel-lede">Live values from <code>GET /health</code>. Use this pane to confirm chapter tag and data layer before marking the lab complete.</p>
+      <header className="nx-page-head">
+        <h1 className="nx-page-title">Diagnostics</h1>
+        <p className="nx-page-lede">Live API health and optional observability hooks.</p>
+      </header>
       <dl className="nx-kv">
         {rows.map(([k, v]) => (
           <div key={k} className="nx-kv-row">
@@ -93,7 +69,6 @@ function DiagnosticsPanel({
       </dl>
       {showObservability ? (
         <>
-          <p className="nx-panel-lede">Guardrails and traces (Chapter 4+).</p>
           <button type="button" className="nx-btn nx-btn--secondary" onClick={() => void onRunEvals()}>
             Run evals
           </button>
@@ -107,6 +82,34 @@ function DiagnosticsPanel({
           <pre className="nx-code-block">{JSON.stringify(traces.slice(0, 8), null, 2)}</pre>
         </>
       ) : null}
+    </div>
+  );
+}
+
+function CopilotContextPane({
+  ticket,
+  onPrompt,
+}: {
+  ticket: Ticket | undefined;
+  onPrompt: (text: string) => void;
+}) {
+  if (!ticket) return null;
+  const prompts = [
+    "What should I check in the first five minutes?",
+    "Most likely root cause and evidence that would change your mind?",
+    "Rollback vs keep investigating — risks of each?",
+  ];
+  return (
+    <div className="nx-copilot-context">
+      <h1 className="nx-page-title">Reasoning · {ticket.id}</h1>
+      <p className="nx-page-lede">{ticket.summary}</p>
+      <div className="nx-prompt-cards">
+        {prompts.map((p) => (
+          <button key={p} type="button" className="nx-prompt-card" onClick={() => onPrompt(p)}>
+            <p>{p}</p>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -126,17 +129,13 @@ export function App() {
   const [traces, setTraces] = useState<unknown[]>([]);
   const [evalReport, setEvalReport] = useState<unknown>(null);
   const [health, setHealth] = useState<Health | null>(null);
-  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("copilot");
+  const [navView, setNavView] = useState<NavView>("incidents");
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("instructions");
   const [knowledgeIndex, setKnowledgeIndex] = useState<{
     store?: string;
-    documents?: {
-      source: string;
-      chunks: number;
-      avg_char_len?: number;
-      max_char_len?: number;
-    }[];
+    documents?: { source: string; chunks: number; avg_char_len?: number; max_char_len?: number }[];
     total_chunks?: number;
     rag_settings?: { chunk_max_chars: number; chunk_overlap_chars: number; retrieve_top_k: number };
   } | null>(null);
@@ -152,7 +151,11 @@ export function App() {
   const showPromptEditor = chapter === 1;
 
   const chapterLabel = useMemo(() => `Foundation · Chapter ${chapter}`, [chapter]);
+  const selectedTicket = useMemo(() => tickets.find((t) => t.id === ticketId), [tickets, ticketId]);
   const threadRef = useRef<HTMLDivElement>(null);
+
+  const chatInMain = navView === "copilot" && !assistantOpen;
+  const chatInDock = assistantOpen;
 
   const load = async (id = ticketId) => {
     const [t, m, msgs, h] = await Promise.all([
@@ -166,11 +169,8 @@ export function App() {
     setMessages(msgs);
     setHealth(h);
     const ch = (h as Health).chapter ?? 1;
-    if (ch >= 4) {
-      setTraces(await api("/v1/traces"));
-    } else {
-      setTraces([]);
-    }
+    if (ch >= 4) setTraces(await api("/v1/traces"));
+    else setTraces([]);
     if (ch >= 2) {
       const [idx, rag] = await Promise.all([api("/v1/knowledge/index"), api("/v1/knowledge/settings")]);
       setKnowledgeIndex(idx);
@@ -180,6 +180,21 @@ export function App() {
       setRagSettings(null);
       setRetrievePreview(null);
     }
+  };
+
+  const selectTicket = (id: string) => {
+    setTicketId(id);
+    void load(id);
+  };
+
+  const openAssistantFor = (id: string) => {
+    selectTicket(id);
+    setAssistantOpen(true);
+  };
+
+  const handleNavigate = (view: NavView) => {
+    setNavView(view);
+    if (view === "copilot") setAssistantOpen(true);
   };
 
   const reindex = async () => {
@@ -218,14 +233,14 @@ export function App() {
   }, [chapter]);
 
   useEffect(() => {
-    if (!showKnowledge && workspaceTab === "knowledge") setWorkspaceTab("copilot");
-  }, [showKnowledge, workspaceTab]);
+    if (!showKnowledge && navView === "knowledge") setNavView("incidents");
+  }, [showKnowledge, navView]);
 
   useEffect(() => {
     const el = threadRef.current;
     if (!el) return;
     el.scrollTo({ top: el.scrollHeight, behavior: messages.length > 1 ? "smooth" : "auto" });
-  }, [messages]);
+  }, [messages, chatInMain, chatInDock]);
 
   const send = useCallback(async () => {
     setBusy(true);
@@ -238,9 +253,7 @@ export function App() {
         compare,
         use_agent: showAgent ? useAgent : false,
       };
-      if (showToolConnectors && useAgent) {
-        body.tool_connection = toolConnection;
-      }
+      if (showToolConnectors && useAgent) body.tool_connection = toolConnection;
       const res = await fetch(`${API_BASE}/v1/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -284,187 +297,126 @@ export function App() {
     setSettingsOpen(true);
   };
 
-  const tabs: { id: WorkspaceTab; label: string; show: boolean }[] = [
-    { id: "copilot", label: "Copilot", show: true },
-    { id: "knowledge", label: "Knowledge", show: showKnowledge },
-    { id: "diagnostics", label: "Diagnostics", show: true },
-  ];
+  const chatProps = {
+    ticketId,
+    models,
+    model,
+    onModelChange: setModel,
+    showAgent,
+    useAgent,
+    onUseAgentChange: setUseAgent,
+    showToolConnectors,
+    toolConnection,
+    onToolConnectionChange: setToolConnection,
+    compare,
+    onCompareChange: setCompare,
+    messages,
+    draft,
+    onDraftChange: setDraft,
+    busy,
+    err,
+    onSend: () => void send(),
+    threadRef,
+  };
 
   return (
-    <div className="nx-app">
+    <div className={`nx-app${assistantOpen ? " nx-app--assistant-open" : ""}`}>
       <header className="nx-topbar">
         <div className="nx-topbar-start">
-          <div className="nx-logo" aria-hidden>
-            <span className="nx-logo-mark" />
-          </div>
           <nav className="nx-crumb" aria-label="Breadcrumb">
             <span className="nx-crumb-muted">Workspace</span>
             <span className="nx-crumb-sep">/</span>
-            <span className="nx-crumb-current">Incident Copilot</span>
+            <span className="nx-crumb-muted">Incident Copilot</span>
+            <span className="nx-crumb-sep">/</span>
+            <span className="nx-crumb-current">{NAV_CRUMB[navView]}</span>
           </nav>
           <span className="nx-badge">{chapterLabel}</span>
-        </div>
-        <div className="nx-topbar-end">
-          <button type="button" className="nx-btn nx-btn--ghost" onClick={() => openSettings()}>
-            Settings
-          </button>
         </div>
       </header>
 
       <div className="nx-shell">
-        <aside className="nx-sidebar">
-          <div className="nx-sidebar-head">
-            <p className="nx-sidebar-label">Incidents</p>
-            <p className="nx-sidebar-meta">{tickets.length} tickets · lab corpus</p>
-          </div>
-          <div className="nx-ticket-list">
-            {tickets.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={`nx-ticket${t.id === ticketId ? " is-active" : ""}`}
-                onClick={() => {
-                  setTicketId(t.id);
-                  void load(t.id);
-                }}
-              >
-                <div className="nx-ticket-top">
-                  <span className={severityClass(t.severity)}>{t.severity}</span>
-                  <span className="nx-ticket-id">{t.id}</span>
-                  {t.kind === "change" ? <span className="nx-ticket-tag">CHG</span> : null}
-                </div>
-                <span className="nx-ticket-title">{t.title}</span>
-                <span className="nx-ticket-sub">
-                  {t.category ? `${t.category} · ` : ""}
-                  {t.runbook ?? t.status}
-                </span>
-              </button>
-            ))}
-          </div>
-        </aside>
+        <AppNav
+          active={navView}
+          chapter={chapter}
+          onNavigate={handleNavigate}
+          onSettings={() => openSettings()}
+        />
 
-        <section className="nx-main">
-          <nav className="nx-workspace-tabs" aria-label="Workspace views">
-            {tabs
-              .filter((t) => t.show)
-              .map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`nx-workspace-tab${workspaceTab === t.id ? " is-active" : ""}`}
-                  onClick={() => setWorkspaceTab(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
-          </nav>
+        <div className="nx-workspace">
+          <section className="nx-main">
+            {navView === "incidents" ? (
+              <IncidentTable
+                tickets={tickets}
+                selectedId={ticketId}
+                onSelect={selectTicket}
+                onOpenCopilot={openAssistantFor}
+              />
+            ) : null}
 
-          {workspaceTab === "copilot" ? (
-            <>
-              <div className="nx-toolbar">
-                <label className="nx-field nx-field--grow">
-                  <span className="nx-field-label">Model</span>
-                  <select className="nx-select" value={model} onChange={(e) => setModel(e.target.value)}>
-                    {models.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                        {m.live ? "" : " · mock"}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {showAgent ? (
-                  <label className="nx-check">
-                    <input type="checkbox" checked={useAgent} onChange={(e) => setUseAgent(e.target.checked)} />
-                    <span>Pydantic AI agent</span>
-                  </label>
-                ) : null}
-                {showToolConnectors && useAgent ? (
-                  <label className="nx-field">
-                    <span className="nx-field-label">Tools</span>
-                    <select
-                      className="nx-select"
-                      value={toolConnection}
-                      onChange={(e) => setToolConnection(e.target.value as "api" | "mcp")}
-                    >
-                      <option value="api">HTTP API</option>
-                      <option value="mcp">MCP</option>
-                    </select>
-                  </label>
-                ) : null}
-                <label className="nx-check">
-                  <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
-                  <span>Compare both</span>
-                </label>
-              </div>
-              {err ? <div className="nx-alert nx-alert--error">{err}</div> : null}
-              <div className="nx-thread" ref={threadRef}>
-                {messages.length === 0 ? (
-                  <div className="nx-empty-thread">
-                    <h2>What do you want to investigate?</h2>
-                    <p>Ask about the selected incident. Answers use the ticket context and chapter prompt policy.</p>
-                  </div>
-                ) : null}
-                {messages.map((m, i) => (
-                  <div className={`nx-bubble nx-bubble--${m.role}`} key={i}>
-                    <div className="nx-bubble-body">{m.content}</div>
-                    {m.citations?.length ? (
-                      <div className="nx-bubble-meta">Citations: {m.citations.join(", ")}</div>
-                    ) : null}
-                    {m.tools?.length ? (
-                      <div className="nx-bubble-meta">
-                        Tools: {m.tools.map((t) => `${t.tool}${t.connection ? `·${t.connection}` : ""}`).join(", ")}
-                      </div>
-                    ) : null}
-                    <div className="nx-bubble-meta">{m.model || m.role}</div>
-                  </div>
-                ))}
-              </div>
-              <div className="nx-composer">
-                <textarea
-                  className="nx-composer-input"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  placeholder="Describe what you need from the copilot…"
-                  rows={3}
+            {navView === "copilot" && assistantOpen ? (
+              <CopilotContextPane ticket={selectedTicket} onPrompt={setDraft} />
+            ) : null}
+
+            {navView === "copilot" && !assistantOpen ? (
+              <CopilotChat {...chatProps} variant="main" />
+            ) : null}
+
+            {navView === "knowledge" && showKnowledge ? (
+              <div className="nx-panel-scroll">
+                <header className="nx-page-head nx-page-head--inset">
+                  <h1 className="nx-page-title">Knowledge</h1>
+                  <p className="nx-page-lede">RAG indexing and retrieval for runbooks (Chapter 2+).</p>
+                </header>
+                <RagKnowledgePanel
+                  apiBase={API_BASE}
+                  ticketId={ticketId}
+                  draftMessage={draft}
+                  knowledgeIndex={knowledgeIndex}
+                  ragSettings={ragSettings}
+                  retrievePreview={retrievePreview}
+                  ragBusy={ragBusy}
+                  onPreset={(name) => void applyRagPreset(name)}
+                  onReindex={() => void reindex()}
+                  onPreview={() => void previewRetrieval()}
                 />
-                <button type="button" className="nx-btn nx-btn--primary nx-composer-send" disabled={busy} onClick={() => void send()}>
-                  {busy ? "Sending…" : "Send"}
-                </button>
               </div>
-            </>
-          ) : null}
+            ) : null}
 
-          {workspaceTab === "knowledge" && showKnowledge ? (
-            <div className="nx-panel-scroll">
-              <RagKnowledgePanel
-                apiBase={API_BASE}
-                ticketId={ticketId}
-                draftMessage={draft}
-                knowledgeIndex={knowledgeIndex}
-                ragSettings={ragSettings}
-                retrievePreview={retrievePreview}
-                ragBusy={ragBusy}
-                onPreset={(name) => void applyRagPreset(name)}
-                onReindex={() => void reindex()}
-                onPreview={() => void previewRetrieval()}
-              />
-            </div>
-          ) : null}
+            {navView === "diagnostics" ? (
+              <div className="nx-panel-scroll">
+                <DiagnosticsPanel
+                  health={health}
+                  evalReport={evalReport}
+                  traces={traces}
+                  showObservability={showObservability}
+                  onRunEvals={() => void runEvals()}
+                />
+              </div>
+            ) : null}
+          </section>
 
-          {workspaceTab === "diagnostics" ? (
-            <div className="nx-panel-scroll">
-              <DiagnosticsPanel
-                health={health}
-                evalReport={evalReport}
-                traces={traces}
-                showObservability={showObservability}
-                onRunEvals={() => void runEvals()}
+          {assistantOpen ? (
+            <aside className="nx-assistant-dock" aria-label="Nexus assistant">
+              <CopilotChat
+                {...chatProps}
+                variant="dock"
+                onCollapse={() => setAssistantOpen(false)}
               />
-            </div>
+            </aside>
           ) : null}
-        </section>
+        </div>
       </div>
+
+      {!assistantOpen ? (
+        <button
+          type="button"
+          className="nx-ask-fab"
+          onClick={() => setAssistantOpen(true)}
+        >
+          <span className="nx-ask-fab-mark" aria-hidden />
+          Ask Nexus
+        </button>
+      ) : null}
 
       <SettingsDrawer
         open={settingsOpen}
