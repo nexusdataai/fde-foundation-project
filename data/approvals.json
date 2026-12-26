@@ -1,0 +1,68 @@
+[
+  {
+    "id": "APR-001",
+    "requested_at": "2026-12-26T19:27:24.481429+00:00",
+    "status": "pending",
+    "ticket_id": "INC-1088",
+    "campaign_id": "CMP-004",
+    "title": "Approve mitigation \u2014 Job failures (Checkout web)",
+    "summary": "Campaign opened linked incidents in the ticket queue. Approve customer-impacting mitigation (rollback, config, comms) before execution.",
+    "severity": "SEV-2",
+    "reasoning": "Background job failure loop: Memory pressure on workers, bad payload, or dependency timeout. Watch: DLQ depth \u00b7 job failure reason in ticket summary"
+  },
+  {
+    "id": "APR-002",
+    "requested_at": "2026-12-26T19:27:24.482526+00:00",
+    "status": "pending",
+    "ticket_id": "INC-1089",
+    "campaign_id": "CMP-004",
+    "title": "Approve mitigation \u2014 Job failures (Mobile app)",
+    "summary": "Campaign opened linked incidents in the ticket queue. Approve customer-impacting mitigation (rollback, config, comms) before execution.",
+    "severity": "SEV-2",
+    "reasoning": "Background job failure loop: Memory pressure on workers, bad payload, or dependency timeout. Watch: DLQ depth \u00b7 job failure reason in ticket summary"
+  },
+  {
+    "id": "APR-003",
+    "requested_at": "2026-12-26T19:27:24.483628+00:00",
+    "status": "pending",
+    "ticket_id": "INC-1090",
+    "campaign_id": "CMP-004",
+    "title": "Approve mitigation \u2014 Job failures (Partner integrations)",
+    "summary": "Campaign opened linked incidents in the ticket queue. Approve customer-impacting mitigation (rollback, config, comms) before execution.",
+    "severity": "SEV-2",
+    "reasoning": "Background job failure loop: Memory pressure on workers, bad payload, or dependency timeout. Watch: DLQ depth \u00b7 job failure reason in ticket summary"
+  },
+  {
+    "id": "APR-004",
+    "requested_at": "2026-12-26T19:29:13.147091+00:00",
+    "status": "pending",
+    "ticket_id": "INC-1091",
+    "campaign_id": "CMP-005",
+    "title": "Approve mitigation \u2014 Chargeback webhooks (Checkout web)",
+    "summary": "Campaign opened linked incidents in the ticket queue. Approve customer-impacting mitigation (rollback, config, comms) before execution.",
+    "severity": "SEV-2",
+    "reasoning": "Chargeback webhook gaps: Webhook endpoint down or signature validation failures. Watch: Missed webhook count \u00b7 endpoint 5xx"
+  },
+  {
+    "id": "APR-005",
+    "requested_at": "2026-12-26T19:29:13.148215+00:00",
+    "status": "pending",
+    "ticket_id": "INC-1092",
+    "campaign_id": "CMP-005",
+    "title": "Approve mitigation \u2014 Chargeback webhooks (Mobile app)",
+    "summary": "Campaign opened linked incidents in the ticket queue. Approve customer-impacting mitigation (rollback, config, comms) before execution.",
+    "severity": "SEV-2",
+    "reasoning": "Chargeback webhook gaps: Webhook endpoint down or signature validation failures. Watch: Missed webhook count \u00b7 endpoint 5xx"
+  },
+  {
+    "id": "APR-006",
+    "requested_at": "2026-12-26T19:29:13.149449+00:00",
+    "status": "pending",
+    "ticket_id": "INC-1093",
+    "campaign_id": "CMP-005",
+    "title": "Approve mitigation \u2014 Chargeback webhooks (Partner integrations)",
+    "summary": "Campaign opened linked incidents in the ticket queue. Approve customer-impacting mitigation (rollback, config, comms) before execution.",
+    "severity": "SEV-2",
+    "reasoning": "Chargeback webhook gaps: Webhook endpoint down or signature validation failures. Watch: Missed webhook count \u00b7 endpoint 5xx"
+  }
+]

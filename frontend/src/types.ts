@@ -8,6 +8,10 @@ export type Ticket = {
   kind?: string;
   category?: string;
   runbook?: string;
+  cluster?: string;
+  impact_scope?: string;
+  campaign_id?: string;
+  source?: string;
 };
 
 export type Msg = {
@@ -27,6 +31,29 @@ export type Health = {
   pgvector?: boolean;
   runbooks?: number;
   tool_connectors?: string[];
+  git_ref?: string;
+  postgres?: boolean;
+  redis?: boolean;
+  models?: { id: string; label: string; live: boolean }[];
+  logfire?: boolean;
 };
 
-export type NavView = "incidents" | "copilot" | "knowledge" | "diagnostics";
+export type NavView =
+  | "cockpit"
+  | "incidents"
+  | "copilot"
+  | "tools"
+  | "instructions"
+  | "knowledge"
+  | "diagnostics"
+  | "campaigns"
+  | "approvals";
+
+export type TicketActivity = {
+  id: string;
+  at: string;
+  kind: "system" | "operator" | "copilot";
+  title: string;
+  detail?: string;
+  model?: string | null;
+};

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { PromptSampleDialog } from "./PromptSampleDialog";
+import type { PromptSamplePack } from "./promptInstructionSamples";
+
 type Settings = {
   defaults: Record<string, string>;
   effective: Record<string, string>;
@@ -52,7 +55,7 @@ export function PromptEditor({
   apiBase: string;
   ticketId: string;
   draftMessage: string;
-  layout?: "rail" | "modal";
+  layout?: "rail" | "modal" | "page";
   onSavedAndRerun?: () => void;
 }) {
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -63,6 +66,7 @@ export function PromptEditor({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
+  const [samplesOpen, setSamplesOpen] = useState(false);
 
   const url = (path: string) => `${apiBase}${path}`;
 
@@ -198,10 +202,35 @@ export function PromptEditor({
     return null;
   };
 
-  const isModal = layout === "modal";
+  const applySamplePack = (pack: PromptSamplePack) => {
+    setFields((f) => ({
+      ...f,
+      role: pack.role,
+      domain_knowledge: pack.domain_knowledge,
+      few_shot: pack.few_shot,
+      behavior: pack.behavior,
+    }));
+    setSources((s) => ({
+      ...s,
+      role: "override",
+      domain_knowledge: "override",
+      few_shot: "override",
+      behavior: "override",
+    }));
+    setPreview(null);
+    setMsg(`Applied “${pack.title}” — Save to persist for this lab session.`);
+  };
+
+  const layoutClass =
+    layout === "modal" ? " prompt-editor--modal" : layout === "page" ? " prompt-editor--page" : "";
 
   return (
-    <div className={`prompt-editor${isModal ? " prompt-editor--modal" : ""}`}>
+    <div className={`prompt-editor${layoutClass}`}>
+      <div className="prompt-editor-toolbar">
+        <button type="button" className="nx-btn nx-btn--ghost nx-btn--sm" disabled={busy} onClick={() => setSamplesOpen(true)}>
+          Load sample instructions…
+        </button>
+      </div>
       <p className="prompt-editor-lede">
         Chapter 1 incident prompt — same five-block shape as production agent design: <strong>A</strong> role,{" "}
         <strong>B</strong> task context (per ticket), <strong>C</strong> reasoning, <strong>D</strong> few-shot,{" "}
@@ -266,6 +295,12 @@ export function PromptEditor({
           <pre>{preview}</pre>
         </details>
       ) : null}
+      <PromptSampleDialog
+        open={samplesOpen}
+        onClose={() => setSamplesOpen(false)}
+        onApply={applySamplePack}
+        busy={busy}
+      />
     </div>
   );
 }

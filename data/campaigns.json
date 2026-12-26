@@ -1,0 +1,136 @@
+[
+  {
+    "id": "CMP-001",
+    "title": "database incident campaign",
+    "template_id": "database",
+    "severity": "SEV-2",
+    "scope_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations"
+    ],
+    "cluster_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations"
+    ],
+    "created_at": "2026-12-26T19:24:57.300194+00:00",
+    "summary": "",
+    "ticket_ids": [
+      "INC-1077",
+      "INC-1078",
+      "INC-1079"
+    ],
+    "approval_ids": []
+  },
+  {
+    "id": "CMP-002",
+    "ticket_ids": [
+      "INC-1080",
+      "INC-1081",
+      "INC-1082",
+      "INC-1083"
+    ],
+    "approval_ids": [],
+    "title": "CDN stale incident campaign",
+    "template_id": "cdn_stale_assets",
+    "severity": "SEV-3",
+    "scope_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations",
+      "admin-console"
+    ],
+    "cluster_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations",
+      "admin-console"
+    ],
+    "created_at": "2026-12-26T19:26:25.255346+00:00",
+    "summary": ""
+  },
+  {
+    "id": "CMP-003",
+    "ticket_ids": [
+      "INC-1084",
+      "INC-1085",
+      "INC-1086",
+      "INC-1087"
+    ],
+    "approval_ids": [],
+    "title": "Rate limits incident campaign",
+    "template_id": "rate_limit_customer",
+    "severity": "SEV-3",
+    "scope_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations",
+      "admin-console"
+    ],
+    "cluster_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations",
+      "admin-console"
+    ],
+    "created_at": "2026-12-26T19:26:32.114208+00:00",
+    "summary": ""
+  },
+  {
+    "id": "CMP-004",
+    "ticket_ids": [
+      "INC-1088",
+      "INC-1089",
+      "INC-1090"
+    ],
+    "approval_ids": [
+      "APR-001",
+      "APR-002",
+      "APR-003"
+    ],
+    "title": "Job failures incident campaign",
+    "template_id": "worker_job_failures",
+    "severity": "SEV-2",
+    "scope_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations"
+    ],
+    "cluster_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations"
+    ],
+    "created_at": "2026-12-26T19:27:24.480668+00:00",
+    "summary": ""
+  },
+  {
+    "id": "CMP-005",
+    "ticket_ids": [
+      "INC-1091",
+      "INC-1092",
+      "INC-1093"
+    ],
+    "approval_ids": [
+      "APR-004",
+      "APR-005",
+      "APR-006"
+    ],
+    "title": "Chargeback webhooks incident campaign",
+    "template_id": "chargeback_webhook_miss",
+    "severity": "SEV-2",
+    "scope_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations"
+    ],
+    "cluster_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations"
+    ],
+    "created_at": "2026-12-26T19:29:13.146286+00:00",
+    "summary": ""
+  }
+]

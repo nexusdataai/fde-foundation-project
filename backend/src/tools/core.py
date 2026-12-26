@@ -34,7 +34,24 @@ def query_runbooks(query: str) -> dict[str, Any]:
 
 
 def create_change_request(ticket_id: str, summary: str) -> dict[str, Any]:
-    return store.add_change_request({"ticket_id": ticket_id, "summary": summary, "status": "proposed"})
+    rec = store.add_change_request({"ticket_id": ticket_id, "summary": summary, "status": "proposed"})
+    from business import rules
+
+    policy = rules.change_policy(ticket_id, summary)
+    if policy.get("human_approval_required"):
+        store.add_approval(
+            {
+                "ticket_id": ticket_id,
+                "change_id": rec["id"],
+                "title": f"Change {rec['id']} on {ticket_id}",
+                "summary": summary,
+                "severity": policy.get("severity", "SEV-3"),
+                "status": "pending",
+                "reasoning": policy.get("blocked_reason")
+                or "Policy requires human approval before production change.",
+            }
+        )
+    return rec
 
 
 def call_named(name: str, **kwargs: Any) -> Any:

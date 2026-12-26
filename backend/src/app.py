@@ -10,7 +10,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+import campaigns
 import llm, store
+import operations_summary
+import workspace_search
 from agents import prompts
 from agents.incident import run_rag_agent, run_tool_agent
 from chapter_gate import at_least, chapter
@@ -59,6 +62,45 @@ class ChatIn(BaseModel):
     tool_connection: Literal["api", "mcp"] = "api"
 
 
+class ModelCompareIn(BaseModel):
+    ticket_id: str
+    message: str
+
+
+def _dual_model_answers(ticket_id: str, text: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Run the same incident prompt through Claude and GPT (mock or live)."""
+
+    def complete(model: str) -> dict[str, Any]:
+        ticket = store.get_ticket(ticket_id) or {"id": ticket_id}
+        ch = chapter()
+        if ch >= 2:
+            prompt, citations = context_builder(ticket, text, recall(ticket_id))
+            sys_msg = "You are Nexus Incident Copilot."
+        else:
+            prompt = prompts.ch1_user_prompt(ticket, text)
+            citations = []
+            sys_msg = prompts.ch1_system_prompt()
+        ans = llm.complete(model, prompt, sys_msg)
+        return {"answer": ans, "citations": citations, "tools": []}
+
+    return complete("claude"), complete("gpt")
+
+
+class CampaignIn(BaseModel):
+    template: str
+    title: str = ""
+    summary: str = ""
+    severity: str | None = None
+    scope_ids: list[str] = []
+    cluster_ids: list[str] = []
+    dry_run: bool = False
+    create_approvals: bool = True
+
+
+class ApprovalDecisionIn(BaseModel):
+    reason: str = ""
+
+
 @app.on_event("startup")
 def _startup() -> None:
     global _tools_api_mounted, _rag_index_on_startup
@@ -77,6 +119,8 @@ def _startup() -> None:
         _tools_api_mounted = True
     if at_least(4):
         setup_logfire(app)
+    n_search = workspace_search.rebuild_index(chapter=chapter())
+    print(f"[startup] Workspace search index — {n_search} documents", flush=True)
 
 
 @app.get("/health")
@@ -103,14 +147,57 @@ def health() -> dict[str, Any]:
     return body
 
 
+@app.get("/v1/operations/sla-summary")
+def operations_sla_summary(window: Literal["1h", "24h"] = "1h") -> dict[str, Any]:
+    return operations_summary.sla_summary(window=window)
+
+
+@app.get("/v1/operations/sla-timeline")
+def operations_sla_timeline(points: int = 24) -> dict[str, Any]:
+    n = max(8, min(points, 48))
+    return operations_summary.sla_timeline(points=n)
+
+
+@app.get("/v1/operations/resources")
+def operations_resources() -> dict[str, Any]:
+    return operations_summary.lab_resources()
+
+
 @app.get("/v1/tickets")
 def tickets() -> list[dict[str, Any]]:
     return store.list_tickets()
 
 
+@app.get("/v1/search")
+def workspace_search_query(q: str = "", limit: int = 20) -> dict[str, Any]:
+    lim = max(1, min(limit, 40))
+    hits = workspace_search.search(q, chapter=chapter(), limit=lim)
+    return {"query": q, "hits": hits, **workspace_search.index_status()}
+
+
+@app.post("/v1/search/reindex")
+def workspace_search_reindex() -> dict[str, Any]:
+    count = workspace_search.rebuild_index(chapter=chapter())
+    return {"ok": True, "count": count, **workspace_search.index_status()}
+
+
+@app.post("/v1/tickets/reload")
+def tickets_reload() -> dict[str, Any]:
+    """Reload ticket corpus from data/tickets.json (includes campaign-generated incidents)."""
+    count = store.reload_tickets_from_disk()
+    return {"ok": True, "count": count}
+
+
 @app.get("/v1/tickets/{ticket_id}/messages")
 def messages(ticket_id: str) -> list[dict[str, Any]]:
     return [store.message_dict(m) for m in store.thread(ticket_id)]
+
+
+@app.get("/v1/tickets/{ticket_id}/activity")
+def ticket_activity(ticket_id: str) -> list[dict[str, Any]]:
+    if not store.get_ticket(ticket_id):
+        return []
+    return store.ticket_activity(ticket_id)
 
 
 @app.get("/v1/models")
@@ -360,6 +447,28 @@ def tools() -> list[dict[str, str]]:
     return catalog()
 
 
+@app.post("/v1/tools/model-compare")
+def model_compare_tool(body: ModelCompareIn) -> dict[str, Any]:
+    """Side-by-side model answers for the Tools lab (does not append to Copilot thread)."""
+    ch = chapter()
+    scan: dict[str, Any] = {"flags": [], "blocked": False, "redacted": body.message, "hitl": False}
+    if ch >= 4:
+        scan = guardrails.scan(body.message)
+        if scan["blocked"]:
+            return {
+                "error": "blocked",
+                "detail": "Blocked by prompt-injection guardrail.",
+                "guardrails": scan,
+            }
+    text = str(scan["redacted"])
+    a, b = _dual_model_answers(body.ticket_id, text)
+    out: dict[str, Any] = {"question": text, "ticket_id": body.ticket_id, "claude": a, "gpt": b}
+    if ch >= 4:
+        out["guardrails"] = scan
+        traces.record("tools.model_compare", {"ticket_id": body.ticket_id})
+    return out
+
+
 @app.get("/v1/traces")
 def get_traces() -> list[dict[str, Any]]:
     if chapter() < 4:
@@ -370,6 +479,81 @@ def get_traces() -> list[dict[str, Any]]:
 @app.get("/v1/changes")
 def changes() -> list[dict[str, Any]]:
     return store.change_requests()
+
+
+@app.get("/v1/campaigns/templates")
+def campaign_templates() -> list[dict[str, Any]]:
+    return campaigns.list_templates()
+
+
+@app.get("/v1/campaigns/scopes")
+def campaign_scopes() -> list[dict[str, Any]]:
+    return campaigns.list_impact_scopes()
+
+
+@app.get("/v1/campaigns/clusters")
+def campaign_clusters() -> list[dict[str, Any]]:
+    return campaigns.list_clusters()
+
+
+@app.get("/v1/campaigns")
+def campaign_list() -> list[dict[str, Any]]:
+    return campaigns.list_campaigns()
+
+
+@app.get("/v1/campaigns/{campaign_id}")
+def campaign_detail(campaign_id: str) -> dict[str, Any]:
+    c = campaigns.get_campaign(campaign_id)
+    if not c:
+        return {"error": "not_found"}
+    tickets = [store.get_ticket(tid) for tid in c.get("ticket_ids", [])]
+    c["tickets"] = [t for t in tickets if t]
+    return c
+
+
+@app.post("/v1/campaigns")
+def campaign_create(body: CampaignIn) -> dict[str, Any]:
+    return campaigns.create_campaign(
+        template_id=body.template,
+        title=body.title,
+        summary=body.summary,
+        severity=body.severity,
+        scope_ids=body.scope_ids,
+        cluster_ids=body.cluster_ids,
+        dry_run=body.dry_run,
+        create_approvals=body.create_approvals,
+    )
+
+
+@app.get("/v1/approvals")
+def approval_list(status: str = "pending") -> list[dict[str, Any]]:
+    return store.list_approvals(status=status)
+
+
+@app.get("/v1/approvals/{approval_id}")
+def approval_detail(approval_id: str) -> dict[str, Any]:
+    ap = store.get_approval(approval_id)
+    if not ap:
+        return {"error": "not_found"}
+    ticket = store.get_ticket(str(ap.get("ticket_id", "")))
+    ap["ticket"] = ticket
+    return ap
+
+
+@app.post("/v1/approvals/{approval_id}/grant")
+def approval_grant(approval_id: str, body: ApprovalDecisionIn) -> dict[str, Any]:
+    ap = store.decide_approval(approval_id, granted=True, reason=body.reason)
+    if not ap:
+        return {"error": "not_pending"}
+    return ap
+
+
+@app.post("/v1/approvals/{approval_id}/deny")
+def approval_deny(approval_id: str, body: ApprovalDecisionIn) -> dict[str, Any]:
+    ap = store.decide_approval(approval_id, granted=False, reason=body.reason)
+    if not ap:
+        return {"error": "not_pending"}
+    return ap
 
 
 @app.post("/v1/evals/run")
@@ -441,20 +625,7 @@ def chat(body: ChatIn) -> StreamingResponse:
                 a = _run_agent(body.ticket_id, text, "claude", body.tool_connection)
                 b = _run_agent(body.ticket_id, text, "gpt", body.tool_connection)
             else:
-
-                def complete(model: str) -> dict[str, Any]:
-                    ticket = store.get_ticket(body.ticket_id) or {"id": body.ticket_id}
-                    if ch >= 2:
-                        prompt, citations = context_builder(ticket, text, recall(body.ticket_id))
-                        sys_msg = "You are Nexus Incident Copilot."
-                    else:
-                        prompt = prompts.ch1_user_prompt(ticket, text)
-                        citations = []
-                        sys_msg = prompts.ch1_system_prompt()
-                    ans = llm.complete(model, prompt, sys_msg)
-                    return {"answer": ans, "citations": citations, "tools": []}
-
-                a, b = complete("claude"), complete("gpt")
+                a, b = _dual_model_answers(body.ticket_id, text)
             payload: dict[str, Any] = {"compare": True, "claude": a, "gpt": b}
             if ch >= 4:
                 payload["guardrails"] = scan

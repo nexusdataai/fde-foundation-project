@@ -135,3 +135,13 @@ def test_ch1_chat_uses_saved_system_prompt(as_chapter, monkeypatch, tmp_path):
     )
     assert r.status_code == 200
     assert seen and marker in seen[0]
+
+
+def test_workspace_search_incidents(as_chapter):
+    as_chapter(1)
+    r = client.get("/v1/search", params={"q": "INC-1042"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["count"] > 0
+    ids = [h["id"] for h in body["hits"]]
+    assert "INC-1042" in ids

@@ -58,7 +58,9 @@ export function LlmSettingsModal({
           </button>
         </header>
         <div className="nx-drawer-panel nx-drawer-panel--solo">
-          <LlmSettingsPanel apiBase={apiBase} onSaved={onSaved} onSavedClose={onClose} />
+          <div className="nx-drawer-panel__inner">
+            <LlmSettingsPanel apiBase={apiBase} onSaved={onSaved} onSavedClose={onClose} />
+          </div>
         </div>
       </aside>
     </div>
@@ -147,7 +149,7 @@ export function LlmSettingsPanel({
   }
 
   return (
-    <>
+    <div className="llm-settings">
       <p className="llm-settings-lede">
         Keys are saved in your lab workspace only (not committed to git). When a key is set, the model dropdown switches
         from <strong>mock</strong> to <strong>live</strong> for that provider.
@@ -156,8 +158,10 @@ export function LlmSettingsPanel({
       {err ? <div className="err">{err}</div> : null}
       {meta && !loading ? (
         <div className="llm-settings-grid">
-          <fieldset className="llm-fieldset">
-            <legend>Anthropic (Claude)</legend>
+          <section className="llm-card" aria-labelledby="llm-provider-anthropic">
+            <h3 className="llm-card__title" id="llm-provider-anthropic">
+              Anthropic (Claude)
+            </h3>
             <label className="llm-label">
               API key
               <input
@@ -183,13 +187,15 @@ export function LlmSettingsPanel({
                 placeholder={meta.anthropic.default_model}
               />
             </label>
-            <p className="llm-hint">
+            <p className="llm-hint llm-hint--last">
               Status: {meta.anthropic.configured ? "live API" : "mock"} · default {meta.anthropic.default_model}
             </p>
-          </fieldset>
+          </section>
 
-          <fieldset className="llm-fieldset">
-            <legend>OpenAI (GPT)</legend>
+          <section className="llm-card" aria-labelledby="llm-provider-openai">
+            <h3 className="llm-card__title" id="llm-provider-openai">
+              OpenAI (GPT)
+            </h3>
             <label className="llm-label">
               API key
               <input
@@ -215,10 +221,10 @@ export function LlmSettingsPanel({
                 placeholder={meta.openai.default_model}
               />
             </label>
-            <p className="llm-hint">
+            <p className="llm-hint llm-hint--last">
               Status: {meta.openai.configured ? "live API" : "mock"} · default {meta.openai.default_model}
             </p>
-          </fieldset>
+          </section>
         </div>
       ) : null}
 
@@ -235,6 +241,6 @@ export function LlmSettingsPanel({
           Clear saved keys
         </button>
       </div>
-    </>
+    </div>
   );
 }
