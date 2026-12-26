@@ -19,6 +19,16 @@ if [[ ! -f "$COMPOSE_FILE" ]]; then
   exit 1
 fi
 
+# compose loads env_file: .env for the api service — create from example if missing.
+if [[ ! -f "${REPO_ROOT}/.env" ]]; then
+  if [[ -f "${REPO_ROOT}/.env.example" ]]; then
+    echo "[start-deps] Creating ${REPO_ROOT}/.env from .env.example (add API keys when needed)."
+    cp "${REPO_ROOT}/.env.example" "${REPO_ROOT}/.env"
+  else
+    touch "${REPO_ROOT}/.env"
+  fi
+fi
+
 # Docker Compose v2 plugin (`docker compose`) or standalone `docker-compose`.
 compose() {
   if docker compose version >/dev/null 2>&1; then
@@ -35,19 +45,20 @@ compose() {
   exit 0
 }
 
-echo "[start-deps] compose up -d postgres redis (${COMPOSE_FILE})..."
-compose -f "$COMPOSE_FILE" up -d postgres redis
-
-echo "[start-deps] waiting for Postgres (pg_isready)..."
-TRIES=0
-until compose -f "$COMPOSE_FILE" exec -T postgres pg_isready -U copilot -q 2>/dev/null; do
-  TRIES=$((TRIES + 1))
-  if [[ $TRIES -ge 30 ]]; then
-    echo "[start-deps] Postgres did not become ready in time."
-    exit 1
-  fi
-  sleep 1
-done
+echo "[start-deps] compose up -d --wait postgres redis (${COMPOSE_FILE})..."
+if ! compose -f "$COMPOSE_FILE" up -d --wait --wait-timeout 120 postgres redis; then
+  echo "[start-deps] compose --wait failed; polling pg_isready..."
+  TRIES=0
+  until compose -f "$COMPOSE_FILE" exec -T postgres pg_isready -U copilot >/dev/null 2>&1; do
+    TRIES=$((TRIES + 1))
+    if [[ $TRIES -ge 90 ]]; then
+      echo "[start-deps] Postgres did not become ready in time."
+      compose -f "$COMPOSE_FILE" ps postgres 2>&1 || true
+      exit 1
+    fi
+    sleep 1
+  done
+fi
 
 echo "[start-deps] Postgres ready on host port 5433, Redis on 6380."
 export POSTGRES_DSN="${POSTGRES_DSN:-$POSTGRES_DSN_DEFAULT}"
