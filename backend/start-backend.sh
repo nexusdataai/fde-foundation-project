@@ -1,10 +1,60 @@
 #!/usr/bin/env bash
-# One-shot local API: venv → editable install → uvicorn (see serve.py).
+# One-shot local API: optional deps (Ch2+) → venv → editable install → uvicorn (see serve.py).
 # Run from anywhere:  /path/to/fde-foundation-project/backend/start-backend.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 cd "$ROOT"
+
+# Repo .env (POSTGRES_DSN, REDIS_URL, API keys) — does not override vars already exported.
+if [[ -f "${REPO_ROOT}/.env" ]]; then
+  set -a
+  # shellcheck source=/dev/null
+  source "${REPO_ROOT}/.env"
+  set +a
+fi
+
+foundation_chapter_detect() {
+  if [[ -n "${INCIDENT_COPILOT_CHAPTER:-}" ]] && [[ "${INCIDENT_COPILOT_CHAPTER}" =~ ^[0-9]+$ ]]; then
+    echo "${INCIDENT_COPILOT_CHAPTER}"
+    return
+  fi
+  if [[ -n "${FOUNDATION_LAB_GIT_REF:-}" ]] && [[ "${FOUNDATION_LAB_GIT_REF}" =~ chapter-([0-9]+) ]]; then
+    echo "${BASH_REMATCH[1]}"
+    return
+  fi
+  local ref=""
+  if command -v git >/dev/null 2>&1; then
+    ref="$(git -C "${REPO_ROOT}" describe --tags --always 2>/dev/null || true)"
+  fi
+  if [[ "$ref" =~ chapter-([0-9]+) ]]; then
+    echo "${BASH_REMATCH[1]}"
+    return
+  fi
+  echo "5"
+}
+
+LAB_CHAPTER="$(foundation_chapter_detect)"
+export FOUNDATION_LAB_GIT_REF="${FOUNDATION_LAB_GIT_REF:-chapter-${LAB_CHAPTER}}"
+
+DEPS_WANTED=0
+if [[ "${FDE_START_DEPS:-}" == "1" ]] || [[ "${LAB_CHAPTER}" -ge 2 ]]; then
+  DEPS_WANTED=1
+fi
+if [[ "${FDE_SKIP_DEPS:-}" == "1" ]]; then
+  DEPS_WANTED=0
+fi
+
+if [[ "$DEPS_WANTED" -eq 1 ]]; then
+  echo "[start-backend] Chapter ${LAB_CHAPTER} — starting Postgres (pgvector) + Redis (FDE_SKIP_DEPS=1 to skip)..."
+  # shellcheck source=/dev/null
+  source "${ROOT}/scripts/start-deps.sh"
+  export POSTGRES_DSN="${POSTGRES_DSN:-postgresql://copilot:copilot@127.0.0.1:5433/copilot}"
+  export REDIS_URL="${REDIS_URL:-redis://127.0.0.1:6380/0}"
+  echo "[start-backend] POSTGRES_DSN=${POSTGRES_DSN%%@*}@***"
+  echo "[start-backend] REDIS_URL=${REDIS_URL}"
+fi
 
 PY="${PYTHON:-python3.12}"
 if ! command -v "$PY" >/dev/null 2>&1; then
@@ -35,5 +85,5 @@ fi
 export PYTHONPATH=src
 export UVICORN_RELOAD="${UVICORN_RELOAD:-1}"
 
-echo "[start-backend] PYTHONPATH=src UVICORN_RELOAD=${UVICORN_RELOAD} — http://0.0.0.0:8100"
+echo "[start-backend] chapter=${LAB_CHAPTER} PYTHONPATH=src UVICORN_RELOAD=${UVICORN_RELOAD} — http://0.0.0.0:8100"
 exec python -m serve

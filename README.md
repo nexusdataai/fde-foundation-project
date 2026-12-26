@@ -22,6 +22,18 @@ git fetch --tags origin && git checkout chapter-1   # match your module
 
 ## Quick start (no keys)
 
+**Chapter 1** (no database):
+
+```bash
+git checkout chapter-1
+./backend/start-backend.sh    # API on :8100
+./frontend/start-frontend.sh  # Vite on :5174
+```
+
+**Chapter 2+** (RAG + optional Redis memory — `./backend/start-backend.sh` runs `docker compose up -d postgres redis` and sets `POSTGRES_DSN` / `REDIS_URL`). Skip with `FDE_SKIP_DEPS=1`. Force on Chapter 1 with `FDE_START_DEPS=1`.
+
+Manual equivalent:
+
 ```bash
 cd backend
 python3.12 -m venv .venv && source .venv/bin/activate

@@ -4,8 +4,8 @@ Incident Copilot grows **cumulatively**. Check out the tag that matches your Fou
 
 | Tag | Module | What is in this snapshot |
 |-----|--------|---------------------------|
-| `chapter-1` | Basic Agent | React/Vite UI, FastAPI SSE chat, dual models (Claude/GPT), in-memory tickets |
-| `chapter-2` | Knowledge Processor | + **Postgres pgvector** RAG indexing, **Pydantic AI agent prompt-only** |
+| `chapter-1` | Basic Agent | Nexus workspace shell, incidents/copilot, dual-model SSE chat, Ch1 prompt editor |
+| `chapter-2` | Knowledge Processor | Chapter 1 + **Knowledge/RAG** UI, **Postgres pgvector** indexing, **Pydantic AI RAG agent** (`backend/start-backend.sh` starts Postgres + Redis) |
 | `chapter-3` | Tools & MCP | + Tool connectors: **HTTP tools-api** vs **MCP** (different agent instructions) |
 | `chapter-4` | Evals, Harnessing | + Guardrails, golden evals, **Pydantic Logfire** |
 | `chapter-5` | Deployment | + Hardened Docker Compose and Kubernetes manifests |
