@@ -38,10 +38,16 @@ def _resolve_model(model_id: str) -> str | TestModel:
 
 def _run_agent(user_prompt: str, deps: IncidentDeps, system: str, agent: Agent) -> str:
     resolved = _resolve_model(deps.model)
+    # Without API keys Pydantic AI TestModel returns placeholder text, not a grounded answer.
+    if isinstance(resolved, TestModel):
+        return llm.complete(deps.model, user_prompt, system)
     try:
         result = agent.run_sync(user_prompt, deps=deps, model=resolved)
         out = result.output
-        return out if isinstance(out, str) else json.dumps(out)
+        text = out if isinstance(out, str) else json.dumps(out)
+        if text.strip().lower() in ("success (no tool calls)", "success"):
+            return llm.complete(deps.model, user_prompt, system)
+        return text
     except Exception:
         return llm.complete(deps.model, user_prompt, system)
 
