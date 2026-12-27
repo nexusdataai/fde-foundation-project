@@ -132,11 +132,106 @@ def ch1_prompt_preview(ticket: dict[str, Any], question: str) -> dict[str, Any]:
 
 # --- Chapter 2+ agent system prompts ---
 
-CH2_RAG_AGENT = (
-    "You are Nexus Incident Copilot (Chapter 2). You have NO external tools or MCP servers. "
-    "Answer only from the ticket, session memory, and runbook excerpts in the user message. "
-    "Cite runbook filenames when you use them. Be concise and action-oriented."
-)
+CH2_RAG_ADDENDUM = """## Chapter 2 — Runbook grounding
+You have NO external tools or MCP servers. Answer only from the ticket, session memory, and runbook excerpts in the user message.
+Cite runbook filenames when you use them. Be concise and action-oriented."""
+
+
+def ch2_rag_system_prompt() -> str:
+    """Chapter 2 system message = tuned Chapter 1 blocks (A,C,D,E) + RAG policy."""
+    return ch1_system_prompt() + "\n\n" + CH2_RAG_ADDENDUM
+
+
+def ch2_prompt_preview(ticket: dict[str, Any], question: str) -> dict[str, Any]:
+    """Chapter 2 teaching shape — explicit diff vs Chapter 1 when RAG is enabled."""
+    from data.memory import recall
+    from knowledge.retrieve import context_builder, preview_retrieval
+
+    base = ch1_prompt_preview(ticket, question)
+    tid = str(ticket.get("id") or "INC-1042")
+    q = question.strip()
+    ch1_system = ch1_system_prompt()
+    ch1_user = ch1_user_prompt(ticket, q)
+    ch2_system = ch2_rag_system_prompt()
+    memory = recall(tid)
+    ch2_user, citations = context_builder(ticket, q, memory)
+    retrieval = preview_retrieval(tid, q)
+
+    base["chapter"] = 2
+    base["system"] = ch2_system
+    base["user"] = ch2_user
+    base["comparison"] = {
+        "headline": (
+            "Chapter 2 keeps your tuned instruction blocks on the system message and adds runbook "
+            "grounding rules plus retrieved chunks on the user message."
+        ),
+        "matrix": [
+            {
+                "topic": "Instruction blocks A–E",
+                "chapter_1": "Editable on Instruction tuning; unchanged in meaning.",
+                "chapter_2": "Same saved blocks — still drive role, reasoning, few-shot, and behavior.",
+                "change": "unchanged",
+            },
+            {
+                "topic": "System message",
+                "chapter_1": "A + C + D + E (no runbooks).",
+                "chapter_2": "A + C + D + E + Chapter 2 runbook grounding addendum.",
+                "change": "extended",
+            },
+            {
+                "topic": "Block B (task context)",
+                "chapter_1": "Structured incident fields in the user turn only.",
+                "chapter_2": "Still used for teaching shape; live Ch2 user turn uses context_builder ticket block instead of raw B alone.",
+                "change": "moved",
+            },
+            {
+                "topic": "User message",
+                "chapter_1": "B + operator question.",
+                "chapter_2": "Ticket + session memory + Runbooks (top-k from pgvector) + operator question.",
+                "change": "extended",
+            },
+            {
+                "topic": "Runbook index",
+                "chapter_1": "Not consulted.",
+                "chapter_2": "Embedded search over data/runbooks → chunks injected under Runbooks:",
+                "change": "new",
+            },
+            {
+                "topic": "Tools / MCP",
+                "chapter_1": "None.",
+                "chapter_2": "None — retrieval is pre-injected; agent must cite filenames from the user message.",
+                "change": "unchanged",
+            },
+        ],
+        "system": {
+            "chapter_1": ch1_system,
+            "chapter_2": ch2_system,
+            "added_in_chapter_2": CH2_RAG_ADDENDUM,
+            "shared_prefix": ch1_system,
+        },
+        "user": {
+            "chapter_1": ch1_user,
+            "chapter_2": ch2_user,
+            "chapter_2_sections": [
+                {"id": "ticket", "label": "Ticket + summary", "starts_with": "Ticket "},
+                {"id": "memory", "label": "Recent memory", "starts_with": "Recent memory:"},
+                {"id": "runbooks", "label": "Runbooks (retrieved)", "starts_with": "Runbooks:"},
+                {"id": "question", "label": "Operator question", "starts_with": "Operator question:"},
+            ],
+        },
+        "retrieval": {
+            "query": retrieval.get("retrieve_query", ""),
+            "store_note": "Chunks come from the Knowledge index (Postgres pgvector or lab fallback).",
+            "citations": citations,
+            "hits": retrieval.get("hits") or [],
+            "rag_settings": retrieval.get("rag_settings"),
+        },
+    }
+    base["rag"] = {
+        "addendum": CH2_RAG_ADDENDUM,
+        "user_turn": base["comparison"]["matrix"][3]["chapter_2"],
+    }
+    return base
 
 CH3_API_AGENT = (
     "You are Nexus Incident Copilot (Chapter 3, API connector). External capabilities are reached "

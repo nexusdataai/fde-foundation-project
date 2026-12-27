@@ -10,7 +10,9 @@ import { LiveStatusPill } from "./LiveStatusPill";
 import { ToolsPanel } from "./ToolsPanel";
 import { defaultToolsTab, type ToolsTabId } from "./toolsConfig";
 import { IncidentWorkspace } from "./IncidentWorkspace";
-import { RagKnowledgePanel } from "./RagKnowledgePanel";
+import { KnowledgePanel } from "./KnowledgePanel";
+import { defaultInstructionsTab, type InstructionsTabId } from "./instructionsConfig";
+import { defaultKnowledgeTab, type KnowledgeTabId } from "./knowledgeConfig";
 import { AgentInstructionsPanel } from "./AgentInstructionsPanel";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { CampaignsPanel } from "./CampaignsPanel";
@@ -21,21 +23,6 @@ import { OperationsPanel } from "./OperationsPanel";
 import { SearchPalette } from "./SearchPalette";
 import type { SearchHit } from "./searchApi";
 import type { Health, Msg, Model, NavView, Ticket } from "./types";
-
-type RagSettingsPayload = {
-  effective?: { chunk_max_chars: number; chunk_overlap_chars: number; retrieve_top_k: number };
-  presets?: Record<string, { chunk_max_chars: number; chunk_overlap_chars: number; retrieve_top_k: number }>;
-};
-type RetrievePreview = {
-  retrieve_query?: string;
-  hits?: {
-    source: string;
-    chunk_index: number;
-    char_len: number;
-    score?: number;
-    preview: string;
-  }[];
-};
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, "") ?? "";
 const api = (path: string, init?: RequestInit) => fetch(`${API_BASE}${path}`, init).then((r) => r.json());
@@ -63,17 +50,10 @@ export function App() {
   const [assistantWidth, setAssistantWidth] = useState(420);
   const assistantResizeRef = useRef<{ startX: number; startW: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [knowledgeIndex, setKnowledgeIndex] = useState<{
-    store?: string;
-    documents?: { source: string; chunks: number; avg_char_len?: number; max_char_len?: number }[];
-    total_chunks?: number;
-    rag_settings?: { chunk_max_chars: number; chunk_overlap_chars: number; retrieve_top_k: number };
-  } | null>(null);
-  const [ragSettings, setRagSettings] = useState<RagSettingsPayload | null>(null);
-  const [retrievePreview, setRetrievePreview] = useState<RetrievePreview | null>(null);
-  const [ragBusy, setRagBusy] = useState(false);
   const [workspaceRefresh, setWorkspaceRefresh] = useState(0);
   const [toolsTab, setToolsTab] = useState<ToolsTabId>(defaultToolsTab());
+  const [knowledgeTab, setKnowledgeTab] = useState<KnowledgeTabId>(defaultKnowledgeTab());
+  const [instructionsTab, setInstructionsTab] = useState<InstructionsTabId>(defaultInstructionsTab());
   const [searchOpen, setSearchOpen] = useState(false);
   const [expandIncidentId, setExpandIncidentId] = useState<string | null>(null);
   const [incidentsRefreshing, setIncidentsRefreshing] = useState(false);
@@ -86,7 +66,7 @@ export function App() {
   const showKnowledge = chapter >= 2;
   const showToolConnectors = chapter >= 3;
   const showObservability = chapter >= 4;
-  const showPromptEditor = chapter === 1;
+  const showPromptEditor = chapter >= 1;
 
   const chapterLabel = useMemo(() => `Foundation · Chapter ${chapter}`, [chapter]);
   const selectedTicket = useMemo(() => tickets.find((t) => t.id === ticketId), [tickets, ticketId]);
@@ -128,15 +108,6 @@ export function App() {
     const ch = (h as Health).chapter ?? 1;
     if (ch >= 4) setTraces(await api("/v1/traces"));
     else setTraces([]);
-    if (ch >= 2) {
-      const [idx, rag] = await Promise.all([api("/v1/knowledge/index"), api("/v1/knowledge/settings")]);
-      setKnowledgeIndex(idx);
-      setRagSettings(rag);
-    } else {
-      setKnowledgeIndex(null);
-      setRagSettings(null);
-      setRetrievePreview(null);
-    }
   };
 
   const selectTicket = (id: string) => {
@@ -213,32 +184,6 @@ export function App() {
     if (hit.nav) handleNavigate(hit.nav as NavView);
   };
 
-  const reindex = async () => {
-    setKnowledgeIndex(await api("/v1/knowledge/reindex", { method: "POST" }));
-    await load(ticketId);
-  };
-
-  const applyRagPreset = async (name: string) => {
-    setRagBusy(true);
-    try {
-      const rag = await api(`/v1/knowledge/settings/preset/${name}`, { method: "POST" });
-      setRagSettings(rag);
-      setKnowledgeIndex(await api("/v1/knowledge/reindex", { method: "POST" }));
-    } finally {
-      setRagBusy(false);
-    }
-  };
-
-  const previewRetrieval = async () => {
-    setRagBusy(true);
-    try {
-      const q = new URLSearchParams({ ticket_id: ticketId, message: draft });
-      setRetrievePreview(await api(`/v1/knowledge/retrieve-preview?${q}`));
-    } finally {
-      setRagBusy(false);
-    }
-  };
-
   useEffect(() => {
     void load().catch((e) => setErr(String(e)));
   }, []);
@@ -266,6 +211,10 @@ export function App() {
   useEffect(() => {
     if (!showPromptEditor && navView === "instructions") setNavView("copilot");
   }, [showPromptEditor, navView]);
+
+  useEffect(() => {
+    if (chapter < 2 && instructionsTab === "rag-bridge") setInstructionsTab("editor");
+  }, [chapter, instructionsTab]);
 
   useEffect(() => {
     const el = threadRef.current;
@@ -422,6 +371,10 @@ export function App() {
             onChange={handleNavigate}
             toolsTab={navView === "tools" ? toolsTab : undefined}
             onToolsTabChange={navView === "tools" ? setToolsTab : undefined}
+            knowledgeTab={navView === "knowledge" ? knowledgeTab : undefined}
+            onKnowledgeTabChange={navView === "knowledge" ? setKnowledgeTab : undefined}
+            instructionsTab={navView === "instructions" ? instructionsTab : undefined}
+            onInstructionsTabChange={navView === "instructions" ? setInstructionsTab : undefined}
             actions={
               navView === "incidents" ? (
                 <div className="nx-pagebar-incidents-meta">
@@ -512,9 +465,11 @@ export function App() {
 
             {navView === "instructions" && showPromptEditor ? (
               <AgentInstructionsPanel
+                tab={instructionsTab}
                 apiBase={API_BASE}
                 ticketId={ticketId}
                 draftMessage={draft}
+                chapter={chapter}
                 onSavedAndRerun={() => {
                   handleNavigate("copilot");
                   void send();
@@ -533,21 +488,12 @@ export function App() {
             ) : null}
 
             {navView === "knowledge" && showKnowledge ? (
-              <div className="nx-panel-scroll">
-                <p className="nx-page-lede nx-page-lede--inset">RAG indexing and retrieval for runbooks (Chapter 2+).</p>
-                <RagKnowledgePanel
-                  apiBase={API_BASE}
-                  ticketId={ticketId}
-                  draftMessage={draft}
-                  knowledgeIndex={knowledgeIndex}
-                  ragSettings={ragSettings}
-                  retrievePreview={retrievePreview}
-                  ragBusy={ragBusy}
-                  onPreset={(name) => void applyRagPreset(name)}
-                  onReindex={() => void reindex()}
-                  onPreview={() => void previewRetrieval()}
-                />
-              </div>
+              <KnowledgePanel
+                tab={knowledgeTab}
+                apiBase={API_BASE}
+                ticketId={ticketId}
+                ticketTitle={selectedTicket?.title}
+              />
             ) : null}
 
             {navView === "diagnostics" ? (

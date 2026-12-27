@@ -63,7 +63,7 @@ def rebuild_index(*, chapter: int = 1) -> int:
         ("campaigns", "Campaigns", "Generate lab incident campaigns", None, None),
         ("approvals", "Approvals", "Mitigation approvals for campaigns", None, None),
         ("copilot", "Copilot", "Ask Nexus about the selected ticket", None, None),
-        ("instructions", "Agent Instruction", "Chapter 1 prompt policy editor", None, 1),
+        ("instructions", "Agent Instruction", "Five-block agent prompt tuning (Chapter 1+; RAG-aware in Chapter 2+)", 1, None),
         ("tools", "Tools", "Operator utilities (model compare, …)", None, None),
         ("knowledge", "Knowledge", "Runbook RAG indexing and retrieval", 2, None),
         ("diagnostics", "Operations", "Monitoring, diagnostics, runbooks, and AI governance", None, None),

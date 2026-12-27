@@ -24,6 +24,32 @@ def embed(text: str) -> list[float]:
     return [x / n for x in vec]
 
 
+_RETRIEVAL_SQL = """
+SELECT source, chunk_index, body, char_len,
+       1 - (embedding <=> %s::vector) AS score
+FROM runbook_chunks
+ORDER BY embedding <=> %s::vector
+LIMIT %s
+"""
+
+
+def mask_dsn(dsn: str) -> str:
+    if not dsn:
+        return ""
+    try:
+        from urllib.parse import urlparse, urlunparse
+
+        p = urlparse(dsn)
+        if p.password:
+            netloc = f"{p.username or ''}:****@{p.hostname or ''}"
+            if p.port:
+                netloc += f":{p.port}"
+            return urlunparse((p.scheme, netloc, p.path, "", "", ""))
+    except Exception:
+        pass
+    return dsn.split("@", 1)[-1] if "@" in dsn else "(configured)"
+
+
 def _conn():
     if not settings.postgres_dsn:
         return None
@@ -40,6 +66,29 @@ def _conn():
         return conn
     except Exception:
         return None
+
+
+def ensure_extension() -> bool:
+    """CREATE EXTENSION must run outside a normal transaction on some clusters."""
+    if not settings.postgres_dsn:
+        return False
+    try:
+        import psycopg
+
+        conn = psycopg.connect(settings.postgres_dsn)
+        conn.autocommit = True
+        try:
+            from pgvector.psycopg import register_vector
+
+            register_vector(conn)
+        except ImportError:
+            pass
+        with conn.cursor() as cur:
+            cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        conn.close()
+        return True
+    except Exception:
+        return False
 
 
 @contextmanager
@@ -71,11 +120,32 @@ def ready() -> bool:
 
 
 def ensure_schema() -> bool:
+    if not settings.postgres_dsn:
+        return False
+    if not ensure_extension():
+        return False
     with connection() as conn:
         if conn is None:
             return False
         with conn.cursor() as cur:
-            cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
+            cur.execute(
+                """
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'runbook_chunks'
+                  AND column_name = 'embedding'
+                """
+            )
+            if cur.fetchone() is None:
+                cur.execute(
+                    """
+                    SELECT 1 FROM information_schema.tables
+                    WHERE table_schema = 'public' AND table_name = 'runbook_chunks'
+                    """
+                )
+                if cur.fetchone() is not None:
+                    cur.execute("DROP TABLE IF EXISTS runbook_chunks CASCADE")
+                    cur.execute("DROP TABLE IF EXISTS runbook_documents CASCADE")
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS runbook_documents (
@@ -260,16 +330,7 @@ def retrieve_db(query: str, k: int = 3) -> list[dict]:
         if conn is None:
             return []
         with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT source, chunk_index, body, char_len,
-                       1 - (embedding <=> %s::vector) AS score
-                FROM runbook_chunks
-                ORDER BY embedding <=> %s::vector
-                LIMIT %s
-                """,
-                (q, q, k),
-            )
+            cur.execute(_RETRIEVAL_SQL, (q, q, k))
             return [
                 {
                     "source": row[0],
@@ -280,3 +341,108 @@ def retrieve_db(query: str, k: int = 3) -> list[dict]:
                 }
                 for row in cur.fetchall()
             ]
+
+
+def search_lab_preview(query: str, k: int = 4) -> dict[str, Any]:
+    """Expose retrieval SQL, embedding summary, hits, and EXPLAIN for the Knowledge PG tab."""
+    text = query.strip()
+    k = max(1, min(int(k), 12))
+    q = embed(text)
+    preview_dims = [round(x, 4) for x in q[:8]]
+    hits = retrieve_db(text, k) if ready() else []
+    plan = ""
+    with connection() as conn:
+        if conn is not None and ready():
+            with conn.cursor() as cur:
+                cur.execute(f"EXPLAIN {_RETRIEVAL_SQL}", (q, q, k))
+                plan = "\n".join(str(row[0]) for row in cur.fetchall())
+    return {
+        "query_text": text,
+        "top_k": k,
+        "embedding": {
+            "dimensions": DIM,
+            "method": "Lab embedder: normalized token hash buckets (not an API model).",
+            "preview": preview_dims,
+        },
+        "sql": _RETRIEVAL_SQL.strip(),
+        "sql_params": [
+            "query_embedding ::vector (bound twice for score + ORDER BY)",
+            "query_embedding ::vector",
+            "limit integer",
+        ],
+        "distance": "cosine via pgvector <=> (lower distance = closer)",
+        "score": "1 - distance (shown as similarity in the UI)",
+        "hits": [
+            {
+                "source": h["source"],
+                "chunk_index": h["chunk_index"],
+                "char_len": h["char_len"],
+                "score": h.get("score"),
+                "preview": re.sub(r"\s+", " ", h.get("text", ""))[:240],
+            }
+            for h in hits
+        ],
+        "explain_plan": plan,
+        "psql_hint": (
+            "In psql, register the same embedding as a vector literal, then run the SELECT above "
+            f"with ORDER BY embedding <=> '{preview_dims[0]},…'::vector LIMIT {k}. "
+            "The API binds the full {DIM}-dimensional vector via psycopg + pgvector."
+        ).replace("{DIM}", str(DIM)),
+    }
+
+
+def introspection() -> dict[str, Any]:
+    """Schema and row counts for the PG vector store."""
+    base: dict[str, Any] = {
+        "configured": bool(settings.postgres_dsn),
+        "dsn": mask_dsn(settings.postgres_dsn),
+        "ready": ready(),
+        "embedding_dimensions": DIM,
+        "distance_operator": "<=> (cosine)",
+        "index": "runbook_chunks_embedding_idx — HNSW on embedding vector_cosine_ops (when supported)",
+        "tables": [
+            {
+                "name": "runbook_documents",
+                "role": "One row per runbook file: sha256, chunk stats, indexed_at.",
+            },
+            {
+                "name": "runbook_chunks",
+                "role": "One row per chunk: body text, char_len, embedding vector(64), unique (source, chunk_index).",
+            },
+        ],
+        "retrieval_sql": _RETRIEVAL_SQL.strip(),
+        "ingest_pipeline": [
+            "Read markdown from data/runbooks/*.md",
+            "Chunk with active RAG settings (max chars + overlap)",
+            "embed(chunk_body) → vector(64)",
+            "UPSERT runbook_chunks + runbook_documents",
+        ],
+        "chunk_count": 0,
+        "document_count": 0,
+        "extension_version": None,
+    }
+    with connection() as conn:
+        if conn is None:
+            return base
+        with conn.cursor() as cur:
+            try:
+                cur.execute("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
+                row = cur.fetchone()
+                if row:
+                    base["extension_version"] = row[0]
+            except Exception:
+                pass
+            cur.execute("SELECT COUNT(*) FROM runbook_chunks")
+            base["chunk_count"] = int(cur.fetchone()[0] or 0)
+            cur.execute("SELECT COUNT(*) FROM runbook_documents")
+            base["document_count"] = int(cur.fetchone()[0] or 0)
+            cur.execute(
+                """
+                SELECT indexname, indexdef
+                FROM pg_indexes
+                WHERE tablename IN ('runbook_chunks', 'runbook_documents')
+                ORDER BY indexname
+                """
+            )
+            base["indexes"] = [{"name": r[0], "definition": r[1]} for r in cur.fetchall()]
+    return base

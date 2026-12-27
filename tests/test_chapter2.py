@@ -22,6 +22,29 @@ def test_ch2_agent_no_tools(as_chapter):
     assert out["agent_mode"] == "pydantic-ai-rag"
 
 
+def test_ch2_prompt_settings_and_template(as_chapter):
+    as_chapter(2)
+    from fastapi.testclient import TestClient
+
+    from app import app
+
+    client = TestClient(app)
+    r = client.get("/v1/prompt/settings", params={"ticket_id": "INC-1042"})
+    assert r.status_code == 200
+    assert "effective" in r.json()
+    t = client.get("/v1/prompt/template", params={"ticket_id": "INC-1042", "message": "first steps"})
+    body = t.json()
+    assert t.status_code == 200
+    assert body.get("chapter") == 2
+    assert "Runbook grounding" in body.get("system", "")
+    assert body.get("rag")
+    cmp = body.get("comparison")
+    assert cmp and cmp.get("matrix")
+    assert cmp["system"]["added_in_chapter_2"]
+    assert "Runbooks:" in cmp["user"]["chapter_2"]
+    assert cmp["retrieval"]["hits"] is not None
+
+
 def test_indexing_metadata(as_chapter):
     as_chapter(2)
     ingest()

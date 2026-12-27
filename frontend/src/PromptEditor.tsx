@@ -50,12 +50,14 @@ export function PromptEditor({
   ticketId,
   draftMessage,
   layout = "rail",
+  chapter = 1,
   onSavedAndRerun,
 }: {
   apiBase: string;
   ticketId: string;
   draftMessage: string;
   layout?: "rail" | "modal" | "page";
+  chapter?: number;
   onSavedAndRerun?: () => void;
 }) {
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -232,9 +234,20 @@ export function PromptEditor({
         </button>
       </div>
       <p className="prompt-editor-lede">
-        Chapter 1 incident prompt — same five-block shape as production agent design: <strong>A</strong> role,{" "}
-        <strong>B</strong> task context (per ticket), <strong>C</strong> reasoning, <strong>D</strong> few-shot,{" "}
-        <strong>E</strong> behavioural guardrails. System message = A + C + D + E; user turn = B + operator question.
+        {chapter >= 2 ? (
+          <>
+            Chapter 2 keeps the Chapter 1 five-block policy: <strong>A</strong> role, <strong>B</strong> task context,{" "}
+            <strong>C</strong> reasoning, <strong>D</strong> few-shot, <strong>E</strong> behavioural guardrails. Copilot
+            system = A + C + D + E + RAG addendum; runbook excerpts are injected on the user turn (see{" "}
+            <strong>RAG + instructions</strong>).
+          </>
+        ) : (
+          <>
+            Chapter 1 incident prompt — same five-block shape as production agent design: <strong>A</strong> role,{" "}
+            <strong>B</strong> task context (per ticket), <strong>C</strong> reasoning, <strong>D</strong> few-shot,{" "}
+            <strong>E</strong> behavioural guardrails. System message = A + C + D + E; user turn = B + operator question.
+          </>
+        )}
       </p>
       <nav className="prompt-block-nav" aria-label="Prompt blocks A through E">
         {FIELDS.map(({ letter, key, label }) => (

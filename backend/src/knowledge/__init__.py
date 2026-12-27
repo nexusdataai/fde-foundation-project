@@ -1,19 +1,31 @@
 from knowledge.retrieve import (
     chunk_count,
+    compare_custom_variants,
+    compare_presets_for_query,
     context_builder,
     indexing_status,
     ingest,
+    knowledge_query_lab,
     list_chunks_for_source,
+    pgvector_search_lab,
+    pgvector_store_lab,
     preview_retrieval,
+    read_runbook_document,
     retrieve,
 )
 
 __all__ = [
     "chunk_count",
+    "compare_custom_variants",
+    "compare_presets_for_query",
     "context_builder",
     "indexing_status",
     "ingest",
+    "knowledge_query_lab",
     "list_chunks_for_source",
+    "pgvector_search_lab",
+    "pgvector_store_lab",
     "preview_retrieval",
+    "read_runbook_document",
     "retrieve",
 ]

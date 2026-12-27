@@ -21,11 +21,17 @@ from config import settings
 from data.memory import recall, remember
 from data import pgvector as pgvector_store
 from knowledge import (
+    compare_custom_variants,
+    compare_presets_for_query,
     context_builder,
     indexing_status,
     ingest,
+    knowledge_query_lab,
     list_chunks_for_source,
+    pgvector_search_lab,
+    pgvector_store_lab,
     preview_retrieval,
+    read_runbook_document,
 )
 from knowledge.retrieve import assembled_context
 from knowledge.retrieve import chunk_count
@@ -211,9 +217,11 @@ def prompt_template(
     message: str = "What should I check in the first five minutes?",
 ) -> dict[str, Any]:
     """Chapter 1 teaching prompt — Role, Context, Domain, Few-shot, Behavior."""
-    if chapter() != 1:
-        return {"error": "chapter-1 only"}
+    if chapter() < 1:
+        return {"error": "prompt template unavailable"}
     ticket = store.get_ticket(ticket_id) or {"id": ticket_id}
+    if chapter() >= 2:
+        return prompts.ch2_prompt_preview(ticket, message)
     return prompts.ch1_prompt_preview(ticket, message)
 
 
@@ -246,8 +254,8 @@ def get_prompt_settings(
     ticket_id: str | None = None,
     message: str | None = None,
 ) -> dict[str, Any]:
-    if chapter() != 1:
-        return {"error": "chapter-1 only"}
+    if chapter() < 1:
+        return {"error": "prompt settings unavailable"}
     ticket = _ch1_ticket(ticket_id)
     payload = prompt_settings.get_settings_payload(ticket)
     if message is not None:
@@ -260,8 +268,8 @@ def put_prompt_settings(
     body: PromptSettingsIn,
     ticket_id: str | None = None,
 ) -> dict[str, Any]:
-    if chapter() != 1:
-        return {"error": "chapter-1 only"}
+    if chapter() < 1:
+        return {"error": "prompt settings unavailable"}
     try:
         ticket = _ch1_ticket(ticket_id)
         return prompt_settings.save_overrides(body.model_dump(exclude_unset=True), ticket=ticket)
@@ -291,8 +299,8 @@ def reset_prompt_settings(
     body: PromptResetIn | None = None,
     ticket_id: str | None = None,
 ) -> dict[str, Any]:
-    if chapter() != 1:
-        return {"error": "chapter-1 only"}
+    if chapter() < 1:
+        return {"error": "prompt settings unavailable"}
     fields = body.fields if body else None
     ticket = _ch1_ticket(ticket_id)
     return prompt_settings.clear_overrides(fields, ticket=ticket)
@@ -389,6 +397,52 @@ def knowledge_settings_reset() -> dict[str, Any]:
     return rag_settings.get_payload()
 
 
+class KnowledgeQueryIn(BaseModel):
+    ticket_id: str = "INC-1042"
+    message: str
+    model: str = "claude"
+
+
+class ChunkVariantIn(BaseModel):
+    label: str = "variant"
+    chunk_max_chars: int
+    chunk_overlap_chars: int = 0
+    retrieve_top_k: int = 3
+
+
+class KnowledgeCompareIn(BaseModel):
+    ticket_id: str = "INC-1042"
+    message: str
+    presets: list[str] | None = None
+    variants: list[ChunkVariantIn] | None = None
+
+
+@app.get("/v1/knowledge/documents/{source}")
+def knowledge_document_source(source: str) -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "knowledge documents from chapter-2 tag"}
+    return read_runbook_document(source)
+
+
+@app.post("/v1/knowledge/query")
+def knowledge_query(body: KnowledgeQueryIn) -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "knowledge query from chapter-2 tag"}
+    return knowledge_query_lab(body.ticket_id, body.message.strip(), model=body.model)
+
+
+@app.post("/v1/knowledge/compare-presets")
+def knowledge_compare_presets(body: KnowledgeCompareIn) -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "compare presets from chapter-2 tag"}
+    msg = body.message.strip()
+    if body.variants:
+        specs = [v.model_dump() for v in body.variants]
+        return compare_custom_variants(body.ticket_id, msg, specs)
+    presets = body.presets or ["fine", "coarse"]
+    return compare_presets_for_query(body.ticket_id, msg, presets)
+
+
 @app.get("/v1/knowledge/retrieve-preview")
 def knowledge_retrieve_preview(
     ticket_id: str = "INC-1042",
@@ -417,6 +471,25 @@ def knowledge_assembled_context(
     return assembled_context(ticket_id, message)
 
 
+@app.get("/v1/knowledge/pgvector")
+def knowledge_pgvector_store() -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "pgvector store from chapter-2 tag"}
+    return pgvector_store_lab()
+
+
+class PgVectorSearchIn(BaseModel):
+    query: str
+    top_k: int | None = None
+
+
+@app.post("/v1/knowledge/pgvector/search")
+def knowledge_pgvector_search(body: PgVectorSearchIn) -> dict[str, Any]:
+    if chapter() < 2:
+        return {"error": "pgvector search from chapter-2 tag"}
+    return pgvector_search_lab(body.query.strip(), k=body.top_k)
+
+
 @app.get("/v1/agent/policy")
 def agent_policy() -> dict[str, Any]:
     ch = chapter()
@@ -425,7 +498,7 @@ def agent_policy() -> dict[str, Any]:
     if ch == 2:
         return {
             "chapter": ch,
-            "system_prompt": prompts.CH2_RAG_AGENT,
+            "system_prompt": prompts.ch2_rag_system_prompt(),
             "notes": "Chapter 2: retrieval is pre-injected into the user message; no MCP/HTTP tools.",
         }
     if ch >= 3:

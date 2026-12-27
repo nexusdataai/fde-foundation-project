@@ -46,7 +46,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     pageIcon: "stack",
     items: [
       { id: "copilot", label: "Copilot", icon: "copilot" },
-      { id: "instructions", label: "Agent Instruction", icon: "instructions", chapterMax: 1 },
+      { id: "instructions", label: "Agent Instruction", icon: "instructions", chapterMin: 1 },
       { id: "tools", label: "Tools", icon: "tools" },
       { id: "knowledge", label: "Knowledge", icon: "knowledge", chapterMin: 2 },
     ],

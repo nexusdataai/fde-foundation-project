@@ -32,14 +32,11 @@ def _chunk_params() -> tuple[int, int]:
     return eff["chunk_max_chars"], eff["chunk_overlap_chars"]
 
 
-def _ingest_memory(root: Path) -> int:
+def _ingest_memory_with_params(root: Path, max_chars: int, overlap: int) -> int:
     global _CHUNKS
     _CHUNKS = []
-    max_chars, overlap = _chunk_params()
-    documents: list[dict[str, Any]] = []
     for path in sorted(root.glob("*.md")):
         text = path.read_text(encoding="utf-8")
-        digest = hashlib.sha256(text.encode()).hexdigest()
         doc_chunks = chunk_document(text, max_chars, overlap)
         for row in doc_chunks:
             body = row["body"]
@@ -53,46 +50,66 @@ def _ingest_memory(root: Path) -> int:
                     "vector": pgvector.embed(body),
                 }
             )
-        char_lens = [c["char_len"] for c in doc_chunks]
+    return len(_CHUNKS)
+
+
+def _ingest_memory(root: Path) -> int:
+    max_chars, overlap = _chunk_params()
+    n = _ingest_memory_with_params(root, max_chars, overlap)
+    documents: list[dict[str, Any]] = []
+    by_source: dict[str, list[int]] = {}
+    for c in _CHUNKS:
+        by_source.setdefault(c["source"], []).append(c.get("char_len", len(c["text"])))
+    for source, lens in sorted(by_source.items()):
         documents.append(
             {
-                "source": path.name,
-                "sha256": digest[:12] + "…",
-                "chunks": len(doc_chunks),
-                "avg_char_len": round(sum(char_lens) / len(char_lens)) if char_lens else 0,
-                "max_char_len": max(char_lens) if char_lens else 0,
+                "source": source,
+                "chunks": len(lens),
+                "avg_char_len": round(sum(lens) / len(lens)) if lens else 0,
+                "max_char_len": max(lens) if lens else 0,
             }
         )
     _LAST_INDEX["documents"] = documents
-    return len(_CHUNKS)
+    return n
 
 
 def ingest() -> int:
     global _LAST_INDEX
     root = _runbooks_dir()
     eff = rag_settings.effective()
+    fallback_reason = "unknown"
     _LAST_INDEX = {
         "store": "in_memory_lexical",
         "documents": [],
         "total_chunks": 0,
         "rag_settings": eff,
+        "store_reason": None,
     }
     if not root.exists():
+        _LAST_INDEX["store_reason"] = "runbooks directory missing"
         return 0
 
-    if settings.postgres_dsn and pgvector.ensure_schema():
-        count, docs = pgvector.index_runbooks(root, eff["chunk_max_chars"], eff["chunk_overlap_chars"])
-        if count > 0 or docs:
-            _LAST_INDEX = {
-                "store": "postgres_pgvector",
-                "documents": docs,
-                "total_chunks": count,
-                "rag_settings": eff,
-            }
-            return count
+    if settings.postgres_dsn:
+        if not pgvector.ensure_schema():
+            fallback_reason = "Postgres/pgvector schema not ready (check POSTGRES_DSN and vector extension)"
+        else:
+            count, docs = pgvector.index_runbooks(root, eff["chunk_max_chars"], eff["chunk_overlap_chars"])
+            if count > 0 or docs:
+                _LAST_INDEX = {
+                    "store": "postgres_pgvector",
+                    "documents": docs,
+                    "total_chunks": count,
+                    "rag_settings": eff,
+                    "store_reason": None,
+                }
+                return count
+            fallback_reason = "pgvector index returned no chunks"
+    else:
+        fallback_reason = "POSTGRES_DSN not set — using in-process vectors for offline labs"
 
     total = _ingest_memory(root)
     _LAST_INDEX["total_chunks"] = total
+    _LAST_INDEX["store_reason"] = fallback_reason
     return total
 
 
@@ -108,7 +125,25 @@ def indexing_status() -> dict[str, Any]:
         "documents": docs,
         "total_chunks": total,
         "rag_settings": rag_settings.effective(),
+        "store_reason": _LAST_INDEX.get("store_reason"),
+        "postgres_ready": bool(settings.postgres_dsn and pgvector.ready()),
     }
+
+
+def pgvector_store_lab() -> dict[str, Any]:
+    status = indexing_status()
+    return {
+        **status,
+        "pgvector": pgvector.introspection(),
+    }
+
+
+def pgvector_search_lab(query: str, k: int | None = None) -> dict[str, Any]:
+    top_k = k if k is not None else rag_settings.effective()["retrieve_top_k"]
+    preview = pgvector.search_lab_preview(query, top_k)
+    preview["active_store"] = _LAST_INDEX.get("store", "unknown")
+    preview["postgres_ready"] = bool(settings.postgres_dsn and pgvector.ready())
+    return preview
 
 
 def chunk_count() -> int:
@@ -201,7 +236,7 @@ def assembled_context(ticket_id: str, query: str) -> dict[str, Any]:
         f"{ticket.get('category', '')} {ticket.get('title', '')} {ticket.get('summary', '')} "
         f"{ticket.get('runbook', '')} {query}"
     )
-    system = prompts.CH2_RAG_AGENT if hasattr(prompts, "CH2_RAG_AGENT") else ""
+    system = prompts.ch2_rag_system_prompt() if hasattr(prompts, "ch2_rag_system_prompt") else ""
     return {
         "ticket_id": ticket_id,
         "chapter": 2,
@@ -224,6 +259,140 @@ def assembled_context(ticket_id: str, query: str) -> dict[str, Any]:
     }
 
 
+def _format_hits(hits: list[dict]) -> list[dict[str, Any]]:
+    return [
+        {
+            "source": h["source"],
+            "chunk_index": h.get("chunk_index", 0),
+            "char_len": h.get("char_len", len(h.get("text", ""))),
+            "score": h.get("score"),
+            "preview": re.sub(r"\s+", " ", h.get("text", ""))[:280],
+        }
+        for h in hits
+    ]
+
+
+def _safe_runbook_path(source: str) -> Path | None:
+    name = Path(source).name
+    if name != source or not name.endswith(".md"):
+        return None
+    root = _runbooks_dir().resolve()
+    path = (root / name).resolve()
+    if not str(path).startswith(str(root)):
+        return None
+    if not path.is_file():
+        return None
+    return path
+
+
+def read_runbook_document(source: str) -> dict[str, Any]:
+    path = _safe_runbook_path(source)
+    if not path:
+        return {"error": "document not found", "source": source}
+    text = path.read_text(encoding="utf-8")
+    return {
+        "source": path.name,
+        "char_len": len(text),
+        "content": text,
+    }
+
+
+def _simulate_retrieval_variants(
+    ticket_id: str,
+    message: str,
+    variant_specs: list[dict[str, Any]],
+) -> dict[str, Any]:
+    from store import get_ticket
+
+    ticket = get_ticket(ticket_id) or {"id": ticket_id, "title": message, "summary": ""}
+    retrieve_query = f"{ticket.get('title', '')} {ticket.get('summary', '')} {message}".strip()
+    root = _runbooks_dir()
+    if not root.exists():
+        return {"retrieve_query": retrieve_query, "comparisons": [], "error": "no runbooks dir"}
+
+    saved_chunks = list(_CHUNKS)
+    saved_index = dict(_LAST_INDEX)
+    comparisons: list[dict[str, Any]] = []
+    try:
+        for spec in variant_specs:
+            label = str(spec.get("label") or "variant")
+            max_chars = int(spec.get("chunk_max_chars") or 520)
+            overlap = int(spec.get("chunk_overlap_chars") or 0)
+            top_k = int(spec.get("retrieve_top_k") or 3)
+            max_chars = max(120, min(max_chars, 20_000))
+            overlap = max(0, min(overlap, max_chars // 2))
+            top_k = max(1, min(top_k, 8))
+            total = _ingest_memory_with_params(root, max_chars, overlap)
+            hits = retrieve(retrieve_query, k=top_k)
+            comparisons.append(
+                {
+                    "label": label,
+                    "preset": spec.get("preset"),
+                    "settings": {
+                        "chunk_max_chars": max_chars,
+                        "chunk_overlap_chars": overlap,
+                        "retrieve_top_k": top_k,
+                    },
+                    "chunks_indexed": total,
+                    "hits": _format_hits(hits),
+                }
+            )
+    finally:
+        _CHUNKS.clear()
+        _CHUNKS.extend(saved_chunks)
+        _LAST_INDEX.clear()
+        _LAST_INDEX.update(saved_index)
+
+    return {
+        "ticket_id": ticket_id,
+        "retrieve_query": retrieve_query,
+        "comparisons": comparisons,
+        "note": "Simulated in-memory re-chunk; save settings and Reindex on Document index to apply to the live store.",
+    }
+
+
+def compare_presets_for_query(
+    ticket_id: str,
+    message: str,
+    preset_names: list[str] | None = None,
+) -> dict[str, Any]:
+    names = preset_names or ["fine", "coarse"]
+    specs: list[dict[str, Any]] = []
+    for name in names:
+        preset = rag_settings.PRESETS.get(name)
+        if not preset:
+            continue
+        specs.append({"label": name, "preset": name, **preset})
+    return _simulate_retrieval_variants(ticket_id, message, specs)
+
+
+def compare_custom_variants(
+    ticket_id: str,
+    message: str,
+    variants: list[dict[str, Any]],
+) -> dict[str, Any]:
+    return _simulate_retrieval_variants(ticket_id, message, variants)
+
+
+def knowledge_query_lab(ticket_id: str, message: str, *, model: str = "claude") -> dict[str, Any]:
+    """Full RAG path for the Knowledge Query tab: retrieval + mock/live copilot answer."""
+    from agents import prompts
+    from data.memory import recall
+    import llm
+    from store import get_ticket
+
+    preview = preview_retrieval(ticket_id, message)
+    ticket = get_ticket(ticket_id) or {"id": ticket_id, "title": message, "summary": ""}
+    user_prompt, citations = context_builder(ticket, message, recall(ticket_id))
+    answer = llm.complete(model, user_prompt, prompts.ch2_rag_system_prompt())
+    return {
+        **preview,
+        "citations": citations,
+        "copilot_answer": answer,
+        "context_char_len": len(user_prompt),
+    }
+
+
 def preview_retrieval(ticket_id: str, query: str, k: int | None = None) -> dict[str, Any]:
     from store import get_ticket
 
@@ -234,14 +403,5 @@ def preview_retrieval(ticket_id: str, query: str, k: int | None = None) -> dict[
         "ticket_id": ticket_id,
         "retrieve_query": retrieve_query.strip(),
         "rag_settings": rag_settings.effective(),
-        "hits": [
-            {
-                "source": h["source"],
-                "chunk_index": h.get("chunk_index", 0),
-                "char_len": h.get("char_len", len(h["text"])),
-                "score": h.get("score"),
-                "preview": re.sub(r"\s+", " ", h["text"])[:220],
-            }
-            for h in hits
-        ],
+        "hits": _format_hits(hits),
     }

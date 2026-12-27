@@ -62,10 +62,11 @@ def run_rag_agent(ticket_id: str, question: str, model: str) -> dict[str, Any]:
     agent = Agent(
         TestModel(),
         deps_type=IncidentDeps,
-        system_prompt=prompts.CH2_RAG_AGENT,
+        system_prompt=prompts.ch2_rag_system_prompt(),
         output_type=str,
     )
-    answer = _run_agent(prompt, deps, prompts.CH2_RAG_AGENT, agent)
+    system = prompts.ch2_rag_system_prompt()
+    answer = _run_agent(prompt, deps, system, agent)
     remember(ticket_id, f"Q: {question}\nA: {answer[:400]}")
     return {
         "answer": answer,
