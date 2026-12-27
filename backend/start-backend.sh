@@ -84,6 +84,24 @@ fi
 
 export PYTHONPATH=src
 export UVICORN_RELOAD="${UVICORN_RELOAD:-1}"
+API_PORT="${UVICORN_PORT:-8100}"
 
-echo "[start-backend] chapter=${LAB_CHAPTER} PYTHONPATH=src UVICORN_RELOAD=${UVICORN_RELOAD} — http://0.0.0.0:8100"
+free_api_port_if_busy() {
+  if [[ "${FDE_KILL_PORT:-1}" != "1" ]]; then
+    return 0
+  fi
+  if ! command -v fuser >/dev/null 2>&1; then
+    return 0
+  fi
+  if ! fuser "${API_PORT}/tcp" >/dev/null 2>&1; then
+    return 0
+  fi
+  echo "[start-backend] Port ${API_PORT} is in use — stopping previous listener (set FDE_KILL_PORT=0 to fail instead)."
+  fuser -k "${API_PORT}/tcp" >/dev/null 2>&1 || true
+  sleep 1
+}
+
+free_api_port_if_busy
+
+echo "[start-backend] chapter=${LAB_CHAPTER} PYTHONPATH=src UVICORN_RELOAD=${UVICORN_RELOAD} — http://0.0.0.0:${API_PORT}"
 exec python -m serve
