@@ -7,8 +7,10 @@ import { useTheme } from "./useTheme";
 import { CopilotChat } from "./CopilotChat";
 import { CockpitPanel } from "./CockpitPanel";
 import { LiveStatusPill } from "./LiveStatusPill";
-import { ToolsPanel } from "./ToolsPanel";
+import { ToolsConnectivityPanel } from "./ToolsConnectivityPanel";
+import { UtilitiesPanel } from "./UtilitiesPanel";
 import { defaultToolsTab, type ToolsTabId } from "./toolsConfig";
+import { defaultUtilitiesTab, type UtilitiesTabId } from "./utilitiesConfig";
 import { IncidentWorkspace } from "./IncidentWorkspace";
 import { KnowledgePanel } from "./KnowledgePanel";
 import { defaultInstructionsTab, type InstructionsTabId } from "./instructionsConfig";
@@ -27,7 +29,7 @@ import type { Health, Msg, Model, NavView, Ticket } from "./types";
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, "") ?? "";
 const api = (path: string, init?: RequestInit) => fetch(`${API_BASE}${path}`, init).then((r) => r.json());
 
-const STUDIO_VIEWS: NavView[] = ["copilot", "tools", "instructions", "campaigns", "approvals"];
+const STUDIO_VIEWS: NavView[] = ["copilot", "utilities", "tools", "instructions", "campaigns", "approvals"];
 
 export function App() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -51,6 +53,7 @@ export function App() {
   const assistantResizeRef = useRef<{ startX: number; startW: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [workspaceRefresh, setWorkspaceRefresh] = useState(0);
+  const [utilitiesTab, setUtilitiesTab] = useState<UtilitiesTabId>(defaultUtilitiesTab());
   const [toolsTab, setToolsTab] = useState<ToolsTabId>(defaultToolsTab());
   const [knowledgeTab, setKnowledgeTab] = useState<KnowledgeTabId>(defaultKnowledgeTab());
   const [instructionsTab, setInstructionsTab] = useState<InstructionsTabId>(defaultInstructionsTab());
@@ -172,16 +175,24 @@ export function App() {
   const onSearchHit = (hit: SearchHit) => {
     setSearchOpen(false);
     const tid = hit.ticket_id ?? (hit.kind === "incident" ? hit.id : undefined);
-    if (hit.tools_tab) setToolsTab(hit.tools_tab as ToolsTabId);
+    if (hit.tools_tab === "connectivity" || hit.tools_tab === "registry") {
+      setToolsTab("registry");
+    } else if (hit.tools_tab) {
+      setUtilitiesTab(hit.tools_tab as UtilitiesTabId);
+    }
+    let nav = hit.nav as NavView | undefined;
+    if (nav === "tools" && hit.tools_tab !== "connectivity" && hit.tools_tab !== "registry") {
+      nav = "utilities";
+    }
     if (tid) {
-      if (hit.kind === "incident" || hit.nav === "incidents") {
+      if (hit.kind === "incident" || nav === "incidents") {
         openIncidentTab(tid);
       } else {
         selectTicket(tid);
         setExpandIncidentId(tid);
       }
     }
-    if (hit.nav) handleNavigate(hit.nav as NavView);
+    if (nav) handleNavigate(nav);
   };
 
   useEffect(() => {
@@ -369,6 +380,8 @@ export function App() {
             chapter={chapter}
             active={navView}
             onChange={handleNavigate}
+            utilitiesTab={navView === "utilities" ? utilitiesTab : undefined}
+            onUtilitiesTabChange={navView === "utilities" ? setUtilitiesTab : undefined}
             toolsTab={navView === "tools" ? toolsTab : undefined}
             onToolsTabChange={navView === "tools" ? setToolsTab : undefined}
             knowledgeTab={navView === "knowledge" ? knowledgeTab : undefined}
@@ -477,14 +490,18 @@ export function App() {
               />
             ) : null}
 
-            {navView === "tools" ? (
-              <ToolsPanel
-                tab={toolsTab}
+            {navView === "utilities" ? (
+              <UtilitiesPanel
+                tab={utilitiesTab}
                 apiBase={API_BASE}
                 ticketId={ticketId}
                 ticket={selectedTicket}
                 models={models}
               />
+            ) : null}
+
+            {navView === "tools" ? (
+              <ToolsConnectivityPanel tab={toolsTab} apiBase={API_BASE} ticketId={ticketId} chapter={chapter} />
             ) : null}
 
             {navView === "knowledge" && showKnowledge ? (

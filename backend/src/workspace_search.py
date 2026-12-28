@@ -64,7 +64,8 @@ def rebuild_index(*, chapter: int = 1) -> int:
         ("approvals", "Approvals", "Mitigation approvals for campaigns", None, None),
         ("copilot", "Copilot", "Ask Nexus about the selected ticket", None, None),
         ("instructions", "Agent Instruction", "Five-block agent prompt tuning (Chapter 1+; RAG-aware in Chapter 2+)", 1, None),
-        ("tools", "Tools", "Operator utilities (model compare, …)", None, None),
+        ("utilities", "Utilities", "Operator utilities (model compare, …)", None, None),
+        ("tools", "Tools", "External tool connectors and connectivity", None, None),
         ("knowledge", "Knowledge", "Runbook RAG indexing and retrieval", 2, None),
         ("diagnostics", "Operations", "Monitoring, diagnostics, runbooks, and AI governance", None, None),
     ]
@@ -91,10 +92,22 @@ def rebuild_index(*, chapter: int = 1) -> int:
             kind="page",
             doc_id="tool:model-compare",
             title="Model compare",
-            subtitle="Tools",
+            subtitle="Utilities",
             body="Compare Claude and GPT answers side by side on the same incident question",
-            nav="tools",
+            nav="utilities",
             tools_tab="model-compare",
+        )
+    )
+
+    docs.append(
+        _make_doc(
+            kind="page",
+            doc_id="tool:connectivity",
+            title="Tools connectivity",
+            subtitle="Tools",
+            body="Connect Copilot to APIs, MCP servers, and operator systems",
+            nav="tools",
+            tools_tab="registry",
         )
     )
 

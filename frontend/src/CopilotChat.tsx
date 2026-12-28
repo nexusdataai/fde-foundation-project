@@ -258,7 +258,7 @@ export function CopilotChat({
           <div className="nx-empty-thread">
             <h2>Ask about this incident</h2>
             <p>
-              Grounded answers use ticket <strong>{ticketId}</strong>. Use Settings for model options or Tools → Model compare
+              Grounded answers use ticket <strong>{ticketId}</strong>. Use Settings for model options or Utilities → Model compare
               options.
             </p>
           </div>

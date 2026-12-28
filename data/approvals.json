@@ -64,5 +64,82 @@
     "summary": "Campaign opened linked incidents in the ticket queue. Approve customer-impacting mitigation (rollback, config, comms) before execution.",
     "severity": "SEV-2",
     "reasoning": "Chargeback webhook gaps: Webhook endpoint down or signature validation failures. Watch: Missed webhook count \u00b7 endpoint 5xx"
+  },
+  {
+    "id": "APR-007",
+    "requested_at": "2026-12-27T10:46:10.162539+00:00",
+    "status": "pending",
+    "ticket_id": "a",
+    "change_id": "CR-001",
+    "title": "Change CR-001 on a",
+    "summary": "a",
+    "severity": "SEV-3",
+    "reasoning": "Policy requires human approval before production change."
+  },
+  {
+    "id": "APR-008",
+    "requested_at": "2026-12-27T10:46:25.800296+00:00",
+    "status": "pending",
+    "ticket_id": "a",
+    "change_id": "CR-001",
+    "title": "Change CR-001 on a",
+    "summary": "a",
+    "severity": "SEV-3",
+    "reasoning": "Policy requires human approval before production change."
+  },
+  {
+    "id": "APR-009",
+    "requested_at": "2026-12-27T10:46:46.669836+00:00",
+    "status": "pending",
+    "ticket_id": "a",
+    "change_id": "CR-001",
+    "title": "Change CR-001 on a",
+    "summary": "a",
+    "severity": "SEV-3",
+    "reasoning": "Policy requires human approval before production change."
+  },
+  {
+    "id": "APR-010",
+    "requested_at": "2026-12-27T10:47:08.438222+00:00",
+    "status": "pending",
+    "ticket_id": "a",
+    "change_id": "CR-001",
+    "title": "Change CR-001 on a",
+    "summary": "a",
+    "severity": "SEV-3",
+    "reasoning": "Policy requires human approval before production change."
+  },
+  {
+    "id": "APR-011",
+    "requested_at": "2026-12-27T17:42:18.261949+00:00",
+    "status": "pending",
+    "ticket_id": "INC-1094",
+    "campaign_id": "CMP-006",
+    "title": "Approve mitigation \u2014 Chargeback webhooks (Checkout web)",
+    "summary": "Campaign opened linked incidents in the ticket queue. Approve customer-impacting mitigation (rollback, config, comms) before execution.",
+    "severity": "SEV-2",
+    "reasoning": "Chargeback webhook gaps: Webhook endpoint down or signature validation failures. Watch: Missed webhook count \u00b7 endpoint 5xx"
+  },
+  {
+    "id": "APR-012",
+    "requested_at": "2026-12-27T17:42:18.263100+00:00",
+    "status": "pending",
+    "ticket_id": "INC-1095",
+    "campaign_id": "CMP-006",
+    "title": "Approve mitigation \u2014 Chargeback webhooks (Mobile app)",
+    "summary": "Campaign opened linked incidents in the ticket queue. Approve customer-impacting mitigation (rollback, config, comms) before execution.",
+    "severity": "SEV-2",
+    "reasoning": "Chargeback webhook gaps: Webhook endpoint down or signature validation failures. Watch: Missed webhook count \u00b7 endpoint 5xx"
+  },
+  {
+    "id": "APR-013",
+    "requested_at": "2026-12-27T17:42:18.264301+00:00",
+    "status": "pending",
+    "ticket_id": "INC-1096",
+    "campaign_id": "CMP-006",
+    "title": "Approve mitigation \u2014 Chargeback webhooks (Partner integrations)",
+    "summary": "Campaign opened linked incidents in the ticket queue. Approve customer-impacting mitigation (rollback, config, comms) before execution.",
+    "severity": "SEV-2",
+    "reasoning": "Chargeback webhook gaps: Webhook endpoint down or signature validation failures. Watch: Missed webhook count \u00b7 endpoint 5xx"
   }
 ]

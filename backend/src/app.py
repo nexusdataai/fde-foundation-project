@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Any, Literal
 
 from fastapi import FastAPI
@@ -42,7 +43,11 @@ from observability.logfire_setup import setup_logfire
 import llm_settings, prompt_settings
 from store import Message
 from tools.api_router import router as tools_api_router
-from tools.core import catalog
+from tools.adapters import adapter_diagnostics, adapter_health, adapter_test
+from tools.connector_catalog import catalog_detail, catalog_list, registry_connectors
+from tools.connectivity_config import connector_by_id, load_connectors, save_connectors
+from tools.core import catalog, catalog_enriched
+from tools.mcp_server import get_mcp_server
 from version import git_ref
 
 app = FastAPI(title="Nexus Incident Copilot", version="0.1.0")
@@ -505,10 +510,10 @@ def agent_policy() -> dict[str, Any]:
         return {
             "chapter": ch,
             "system_prompts": {
-                "api": prompts.CH3_API_AGENT,
-                "mcp": prompts.CH3_MCP_AGENT,
+                "api": prompts.ch3_api_system_prompt(),
+                "mcp": prompts.ch3_mcp_system_prompt(),
             },
-            "notes": "Chapter 3+: tool connectors active; see tool_connection on chat.",
+            "notes": "Chapter 3+: external tools via HTTP or MCP; runbooks stay in Chapter 2 RAG user message.",
         }
     return {"chapter": ch}
 
@@ -518,6 +523,126 @@ def tools() -> list[dict[str, str]]:
     if chapter() < 3:
         return []
     return catalog()
+
+
+@app.get("/v1/tools/catalog")
+def tools_catalog() -> dict[str, Any]:
+    if chapter() < 3:
+        return {"tools": [], "error": "tools from chapter-3 tag"}
+    return {"tools": catalog_enriched(), "count": len(catalog_enriched())}
+
+
+@app.get("/v1/tools/connectors/catalog")
+def tools_connectors_catalog() -> dict[str, Any]:
+    ch = chapter()
+    if ch < 3:
+        return {
+            "connectors": catalog_list(preview=True),
+            "preview": True,
+            "message": "Connector catalogue preview — configure and diagnostics from Chapter 3.",
+        }
+    return {"connectors": catalog_list(preview=False), "preview": False}
+
+
+@app.get("/v1/tools/connectors/{connector_id}")
+def tools_connector_detail(connector_id: str) -> dict[str, Any]:
+    if chapter() < 3:
+        row = next((c for c in catalog_list(preview=True) if c.get("id") == connector_id), None)
+        if not row:
+            return {"error": "not_found", "connector_id": connector_id}
+        return {"connector": row, "preview": True}
+    row = catalog_detail(connector_id)
+    if not row:
+        return {"error": "not_found", "connector_id": connector_id}
+    return {"connector": row, "preview": False}
+
+
+class ConnectorDiagnosticsIn(BaseModel):
+    probes: list[str] | None = None
+
+
+@app.post("/v1/tools/connectors/{connector_id}/diagnostics")
+def tools_connector_diagnostics(connector_id: str, body: ConnectorDiagnosticsIn | None = None) -> dict[str, Any]:
+    if chapter() < 3:
+        return {"error": "diagnostics from chapter-3 tag"}
+    row = catalog_detail(connector_id)
+    if not row:
+        return {"error": "not_found", "connector_id": connector_id}
+    if row.get("catalog_status") != "available":
+        return {"error": "coming_soon", "connector_id": connector_id}
+    probes = body.probes if body else None
+    return adapter_diagnostics(connector_id, probes=probes)
+
+
+@app.get("/v1/tools/connectivity")
+def tools_connectivity() -> dict[str, Any]:
+    if chapter() < 3:
+        return {"error": "connectivity from chapter-3 tag", "connectors": []}
+    connectors = []
+    for c in registry_connectors():
+        cid = str(c.get("id"))
+        connectors.append({**c, "health": adapter_health(cid)})
+    return {
+        "connectors": connectors,
+        "tools_api_base": os.environ.get("TOOLS_API_BASE", "http://127.0.0.1:8100"),
+        "runbook_note": "Runbooks are Chapter 2 RAG only — no query_runbooks tool in Chapter 3+.",
+    }
+
+
+class ConnectorPatchIn(BaseModel):
+    mode: Literal["mock", "live"] | None = None
+    label: str | None = None
+
+
+@app.put("/v1/tools/connectivity/{connector_id}")
+def tools_connectivity_put(connector_id: str, body: ConnectorPatchIn) -> dict[str, Any]:
+    if chapter() < 3:
+        return {"error": "connectivity from chapter-3 tag"}
+    rows = load_connectors()
+    found = False
+    for i, row in enumerate(rows):
+        if row.get("id") == connector_id:
+            if body.mode is not None:
+                rows[i]["mode"] = body.mode
+            if body.label is not None:
+                rows[i]["label"] = body.label
+            found = True
+            break
+    if not found:
+        return {"error": "not_found", "connector_id": connector_id}
+    saved = save_connectors(rows)
+    c = connector_by_id(connector_id) or {}
+    return {"connector": {**c, "health": adapter_health(connector_id)}}
+
+
+@app.post("/v1/tools/connectivity/{connector_id}/test")
+def tools_connectivity_test(connector_id: str) -> dict[str, Any]:
+    if chapter() < 3:
+        return {"error": "connectivity from chapter-3 tag"}
+    if not connector_by_id(connector_id):
+        return {"error": "not_found"}
+    return adapter_test(connector_id)
+
+
+@app.get("/v1/tools/mcp/status")
+def tools_mcp_status() -> dict[str, Any]:
+    if chapter() < 3:
+        return {"error": "mcp from chapter-3 tag"}
+    try:
+        mcp = get_mcp_server()
+        tools_list = []
+        if hasattr(mcp, "list_tools"):
+            tools_list = mcp.list_tools()
+        return {"name": "incident-copilot-tools", "transport": "in-process", "tool_count": len(catalog())}
+    except Exception as exc:
+        return {"error": str(exc)}
+
+
+@app.get("/v1/tools/invocations")
+def tools_invocations(ticket_id: str = "INC-1042") -> dict[str, Any]:
+    if chapter() < 3:
+        return {"error": "invocations from chapter-3 tag", "invocations": []}
+    return {"ticket_id": ticket_id, "invocations": store.tool_invocations(ticket_id)}
 
 
 @app.post("/v1/tools/model-compare")

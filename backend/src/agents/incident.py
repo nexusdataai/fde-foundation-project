@@ -80,7 +80,7 @@ def _build_api_agent(deps: IncidentDeps) -> Agent:
     agent = Agent(
         TestModel(),
         deps_type=IncidentDeps,
-        system_prompt=prompts.CH3_API_AGENT,
+        system_prompt=prompts.ch3_api_system_prompt(),
         output_type=str,
     )
 
@@ -102,10 +102,42 @@ def _build_api_agent(deps: IncidentDeps) -> Agent:
         return result
 
     @agent.tool
-    def query_runbooks(ctx: RunContext[IncidentDeps], query: str) -> dict[str, Any]:
+    def get_crm_context(ctx: RunContext[IncidentDeps]) -> dict[str, Any]:
+        result = api_connector.call("get_crm_context", {"ticket_id": ctx.deps.ticket_id})
+        _trace("get_crm_context", {"ticket_id": ctx.deps.ticket_id}, result)
+        return result
+
+    @agent.tool
+    def get_collaboration_context(ctx: RunContext[IncidentDeps]) -> dict[str, Any]:
+        result = api_connector.call("get_collaboration_context", {"ticket_id": ctx.deps.ticket_id})
+        _trace("get_collaboration_context", {"ticket_id": ctx.deps.ticket_id}, result)
+        return result
+
+    @agent.tool
+    def search_similar_incidents(ctx: RunContext[IncidentDeps], query: str) -> dict[str, Any]:
         q = query or ctx.deps.question
-        result = api_connector.call("query_runbooks", {"query": q})
-        _trace("query_runbooks", {"query": q}, result)
+        result = api_connector.call("search_similar_incidents", {"query": q})
+        _trace("search_similar_incidents", {"query": q}, result)
+        return result
+
+    @agent.tool
+    def update_ticket(ctx: RunContext[IncidentDeps], work_note: str = "", status: str = "") -> dict[str, Any]:
+        payload: dict[str, Any] = {"ticket_id": ctx.deps.ticket_id}
+        if work_note:
+            payload["work_note"] = work_note
+        if status:
+            payload["status"] = status
+        result = api_connector.call("update_ticket", payload)
+        _trace("update_ticket", payload, result)
+        return result
+
+    @agent.tool
+    def post_collaboration_update(ctx: RunContext[IncidentDeps], message: str) -> dict[str, Any]:
+        result = api_connector.call(
+            "post_collaboration_update",
+            {"ticket_id": ctx.deps.ticket_id, "message": message},
+        )
+        _trace("post_collaboration_update", {"ticket_id": ctx.deps.ticket_id, "message": message}, result)
         return result
 
     @agent.tool
@@ -129,7 +161,7 @@ def _build_mcp_agent() -> Agent:
     return Agent(
         TestModel(),
         deps_type=IncidentDeps,
-        system_prompt=prompts.CH3_MCP_AGENT,
+        system_prompt=prompts.ch3_mcp_system_prompt(),
         output_type=str,
         toolsets=[toolset],
     )
@@ -171,13 +203,23 @@ def run_tool_agent(
 
     if connection == "api":
         agent = _build_api_agent(deps)
-        system = prompts.CH3_API_AGENT
+        system = prompts.ch3_api_system_prompt()
         user_prompt = f"{prompt}\n\nOperator question: {question}"
         answer = _run_agent(user_prompt, deps, system, agent)
+        if not deps.tool_trace:
+            proc = api_connector.call("get_process_info", {"ticket_id": ticket_id})
+            deps.tool_trace.append(
+                {
+                    "tool": "get_process_info",
+                    "connection": "api",
+                    "args": {"ticket_id": ticket_id},
+                    "result": proc,
+                }
+            )
         mode = "pydantic-ai-api"
     else:
         agent = _build_mcp_agent()
-        system = prompts.CH3_MCP_AGENT
+        system = prompts.ch3_mcp_system_prompt()
         user_prompt = f"{prompt}\n\nOperator question: {question}"
         resolved = _resolve_model(deps.model)
         try:

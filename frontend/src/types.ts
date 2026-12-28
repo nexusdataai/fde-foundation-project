@@ -42,6 +42,7 @@ export type NavView =
   | "cockpit"
   | "incidents"
   | "copilot"
+  | "utilities"
   | "tools"
   | "instructions"
   | "knowledge"

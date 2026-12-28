@@ -233,14 +233,26 @@ def ch2_prompt_preview(ticket: dict[str, Any], question: str) -> dict[str, Any]:
     }
     return base
 
-CH3_API_AGENT = (
-    "You are Nexus Incident Copilot (Chapter 3, API connector). External capabilities are reached "
-    "only through HTTP tool-api endpoints. When you need telemetry, you MUST call get_process_info. "
-    "When you need people or runbooks, call the matching API tools. Mention which API tools you used."
-)
+CH3_TOOL_POLICY = """## Chapter 3 — External tools (not runbooks)
+Runbook excerpts are already in the user message from Chapter 2 RAG. Cite those filenames; do NOT call a runbook search tool.
+Use tools for live systems only: telemetry (get_process_info), on-call (lookup_user), CRM (get_crm_context), bridge context (get_collaboration_context), similar incidents (search_similar_incidents), ticket updates (update_ticket), bridge posts (post_collaboration_update), changes (create_change_request).
+Mention which tools you called and what they returned."""
 
-CH3_MCP_AGENT = (
-    "You are Nexus Incident Copilot (Chapter 3, MCP connector). Tools are exposed through Model Context "
-    "Protocol — call them by name via MCP, not by guessing. Prefer query_runbooks for documentation and "
-    "get_process_info for live signals. Explain how MCP tool results shaped your answer."
-)
+CH3_API_ADDENDUM = """## Chapter 3 — HTTP tools-api connector
+External capabilities are reached only through HTTP tool-api endpoints. Call tools when facts are missing from the ticket or RAG context."""
+
+CH3_MCP_ADDENDUM = """## Chapter 3 — MCP connector
+Tools are exposed through Model Context Protocol — invoke by tool name via MCP. Explain how tool results shaped your answer."""
+
+
+def ch3_api_system_prompt() -> str:
+    return ch1_system_prompt() + "\n\n" + CH3_TOOL_POLICY + "\n\n" + CH3_API_ADDENDUM
+
+
+def ch3_mcp_system_prompt() -> str:
+    return ch1_system_prompt() + "\n\n" + CH3_TOOL_POLICY + "\n\n" + CH3_MCP_ADDENDUM
+
+
+# Back-compat aliases
+CH3_API_AGENT = CH3_API_ADDENDUM
+CH3_MCP_AGENT = CH3_MCP_ADDENDUM

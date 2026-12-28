@@ -3,6 +3,7 @@ import { INSTRUCTIONS_PAGE_DESCRIPTION, INSTRUCTIONS_TABS, type InstructionsTabI
 import { KNOWLEDGE_PAGE_DESCRIPTION, KNOWLEDGE_TABS, type KnowledgeTabId } from "./knowledgeConfig";
 import { PagebarInfoHint } from "./PagebarInfoHint";
 import { TOOLS_PAGE_DESCRIPTION, TOOLS_TABS, type ToolsTabId } from "./toolsConfig";
+import { UTILITIES_PAGE_DESCRIPTION, UTILITIES_TABS, type UtilitiesTabId } from "./utilitiesConfig";
 import type { NavView } from "./types";
 
 function SectionPagebar({
@@ -54,6 +55,8 @@ export function WorkspacePageTabs({
   chapter,
   active,
   actions,
+  utilitiesTab,
+  onUtilitiesTabChange,
   toolsTab,
   onToolsTabChange,
   knowledgeTab,
@@ -65,6 +68,8 @@ export function WorkspacePageTabs({
   active: NavView;
   onChange?: (view: NavView) => void;
   actions?: React.ReactNode;
+  utilitiesTab?: UtilitiesTabId;
+  onUtilitiesTabChange?: (tab: UtilitiesTabId) => void;
   toolsTab?: ToolsTabId;
   onToolsTabChange?: (tab: ToolsTabId) => void;
   knowledgeTab?: KnowledgeTabId;
@@ -83,6 +88,20 @@ export function WorkspacePageTabs({
         tabs={tabs}
         activeTab={instructionsTab}
         onTabChange={(id) => onInstructionsTabChange(id as InstructionsTabId)}
+        actions={actions}
+      />
+    );
+  }
+
+  if (active === "utilities" && utilitiesTab && onUtilitiesTabChange) {
+    return (
+      <SectionPagebar
+        title={NAV_PAGE_TITLE.utilities}
+        hintLabel="About Utilities"
+        hintText={UTILITIES_PAGE_DESCRIPTION}
+        tabs={UTILITIES_TABS.filter((t) => t.enabled)}
+        activeTab={utilitiesTab}
+        onTabChange={(id) => onUtilitiesTabChange(id as UtilitiesTabId)}
         actions={actions}
       />
     );

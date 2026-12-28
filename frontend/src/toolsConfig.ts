@@ -1,9 +1,9 @@
-/** Registry of operator tools under AI Stack → Tools (one tab = one tool). */
+/** AI Stack → Tools — external connectors (HTTP tools-api, MCP, …). */
 
 export const TOOLS_PAGE_DESCRIPTION =
-  "Operator utilities in the Incident Copilot lab — run side-by-side model comparisons, exercises, and future helpers without polluting the main Copilot thread.";
+  "Connect Incident Copilot to ITSM, CRM, collaboration, and observability. Runbooks stay on Knowledge (Chapter 2 RAG) — tools here are for live systems only.";
 
-export type ToolsTabId = "model-compare";
+export type ToolsTabId = "overview" | "catalog" | "http" | "mcp" | "registry" | "activity";
 
 export type ToolsTabConfig = {
   id: ToolsTabId;
@@ -12,13 +12,14 @@ export type ToolsTabConfig = {
 };
 
 export const TOOLS_TABS: ToolsTabConfig[] = [
-  { id: "model-compare", label: "Model compare", enabled: true },
+  { id: "overview", label: "Overview", enabled: true },
+  { id: "catalog", label: "Catalog", enabled: true },
+  { id: "http", label: "HTTP connectors", enabled: true },
+  { id: "mcp", label: "MCP", enabled: true },
+  { id: "registry", label: "Connector registry", enabled: true },
+  { id: "activity", label: "Activity", enabled: true },
 ];
 
 export function defaultToolsTab(): ToolsTabId {
-  return TOOLS_TABS.find((t) => t.enabled)?.id ?? "model-compare";
-}
-
-export function toolsTabLabel(id: ToolsTabId): string {
-  return TOOLS_TABS.find((t) => t.id === id)?.label ?? id;
+  return "overview";
 }

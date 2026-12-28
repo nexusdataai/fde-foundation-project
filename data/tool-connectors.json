@@ -1,0 +1,30 @@
+[
+  {
+    "id": "itsm",
+    "label": "ITSM (ServiceNow / Jira)",
+    "mode": "mock",
+    "tools": ["update_ticket", "search_similar_incidents", "lookup_user"],
+    "env": ["ITSM_BASE_URL", "ITSM_CLIENT_ID", "ITSM_CLIENT_SECRET"]
+  },
+  {
+    "id": "observability",
+    "label": "Observability",
+    "mode": "mock",
+    "tools": ["get_process_info"],
+    "env": ["OBS_API_KEY", "OBS_BASE_URL"]
+  },
+  {
+    "id": "salesforce",
+    "label": "Salesforce CRM",
+    "mode": "mock",
+    "tools": ["get_crm_context"],
+    "env": ["SF_INSTANCE_URL", "SF_CLIENT_ID", "SF_CLIENT_SECRET"]
+  },
+  {
+    "id": "webex",
+    "label": "Webex collaboration",
+    "mode": "mock",
+    "tools": ["get_collaboration_context", "post_collaboration_update"],
+    "env": ["WEBEX_BOT_TOKEN", "WEBEX_ROOM_ID"]
+  }
+]

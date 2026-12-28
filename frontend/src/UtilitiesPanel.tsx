@@ -1,15 +1,15 @@
 import { ModelCompareTool } from "./ModelCompareTool";
-import type { ToolsTabId } from "./toolsConfig";
+import type { UtilitiesTabId } from "./utilitiesConfig";
 import type { Model, Ticket } from "./types";
 
-export function ToolsPanel({
+export function UtilitiesPanel({
   tab,
   apiBase,
   ticketId,
   ticket,
   models,
 }: {
-  tab: ToolsTabId;
+  tab: UtilitiesTabId;
   apiBase: string;
   ticketId: string;
   ticket?: Ticket;

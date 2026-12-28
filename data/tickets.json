@@ -654,5 +654,47 @@
     "campaign_id": "CMP-005",
     "source": "campaign",
     "summary": "Incident campaign CMP-005 \u00b7 scope: Partner integrations. Finance reconciliation gaps; dispute cases missing in internal tool. Use Copilot with runbook chargeback-webhook-miss.md when indexed."
+  },
+  {
+    "id": "INC-1094",
+    "kind": "incident",
+    "title": "Chargeback webhooks \u2014 Checkout web",
+    "severity": "SEV-2",
+    "status": "open",
+    "assignee": "payments-sre",
+    "category": "payments",
+    "runbook": "chargeback-webhook-miss.md",
+    "impact_scope": "checkout-web",
+    "campaign_id": "CMP-006",
+    "source": "campaign",
+    "summary": "Incident campaign CMP-006 \u00b7 scope: Checkout web. Finance reconciliation gaps; dispute cases missing in internal tool. Use Copilot with runbook chargeback-webhook-miss.md when indexed."
+  },
+  {
+    "id": "INC-1095",
+    "kind": "incident",
+    "title": "Chargeback webhooks \u2014 Mobile app",
+    "severity": "SEV-2",
+    "status": "open",
+    "assignee": "payments-sre",
+    "category": "payments",
+    "runbook": "chargeback-webhook-miss.md",
+    "impact_scope": "mobile-app",
+    "campaign_id": "CMP-006",
+    "source": "campaign",
+    "summary": "Incident campaign CMP-006 \u00b7 scope: Mobile app. Finance reconciliation gaps; dispute cases missing in internal tool. Use Copilot with runbook chargeback-webhook-miss.md when indexed."
+  },
+  {
+    "id": "INC-1096",
+    "kind": "incident",
+    "title": "Chargeback webhooks \u2014 Partner integrations",
+    "severity": "SEV-2",
+    "status": "open",
+    "assignee": "payments-sre",
+    "category": "payments",
+    "runbook": "chargeback-webhook-miss.md",
+    "impact_scope": "partner-integrations",
+    "campaign_id": "CMP-006",
+    "source": "campaign",
+    "summary": "Incident campaign CMP-006 \u00b7 scope: Partner integrations. Finance reconciliation gaps; dispute cases missing in internal tool. Use Copilot with runbook chargeback-webhook-miss.md when indexed."
   }
 ]

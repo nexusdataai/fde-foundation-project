@@ -1,0 +1,61 @@
+[
+  {
+    "id": "itsm",
+    "name": "ITSM Connector",
+    "vendor": "ServiceNow",
+    "category": "business",
+    "status": "available",
+    "description": "Sync incidents, work notes, similar-case search, and on-call profiles for assignee keys.",
+    "reads": ["Base URL", "OAuth client ID", "OAuth client secret"],
+    "writes": ["Work notes", "Incident updates", "Similar incidents", "On-call profiles"],
+    "tools": ["update_ticket", "search_similar_incidents", "lookup_user"],
+    "apis": [
+      { "id": "health", "method": "GET", "path": "/health", "probe": "health" },
+      { "id": "search", "method": "GET", "path": "/incidents/search", "probe": "search_ro" },
+      { "id": "patch_ticket", "method": "PATCH", "path": "/tickets/{ticket_id}", "probe": "write_dry_run" },
+      { "id": "oncall", "method": "GET", "path": "/oncall/users/{assignee_key}", "probe": "oncall_ro" }
+    ]
+  },
+  {
+    "id": "observability",
+    "name": "Observability Connector",
+    "vendor": "Lab metrics",
+    "category": "operations",
+    "status": "available",
+    "description": "Process and metric snapshots for RCA — memory, CPU, latency, and restart counts tied to tickets.",
+    "reads": ["Metrics API base URL", "API key", "Service map (optional)"],
+    "writes": ["Process snapshots", "Metric references", "Diagnostic reports"],
+    "tools": ["get_process_info"],
+    "apis": [
+      { "id": "health", "method": "GET", "path": "/health", "probe": "health" },
+      { "id": "metrics", "method": "GET", "path": "/tickets/{ticket_id}/metrics", "probe": "metrics_inc_1048" }
+    ]
+  },
+  {
+    "id": "salesforce",
+    "name": "Salesforce CRM Connector",
+    "vendor": "Salesforce",
+    "category": "business",
+    "status": "available",
+    "description": "Customer tier, ARR, and open-case context for severity and comms decisions (read-only in the lab).",
+    "reads": ["Instance URL", "OAuth client ID", "OAuth client secret"],
+    "writes": ["CRM context blob (tool responses)"],
+    "tools": ["get_crm_context"],
+    "apis": [
+      { "id": "health", "method": "GET", "path": "/health", "probe": "health" },
+      { "id": "account", "method": "GET", "path": "/sobjects/Account/byTicket/{ticket_id}", "probe": "context_inc_1048" }
+    ]
+  },
+  {
+    "id": "webex",
+    "name": "Webex Connector",
+    "vendor": "Cisco Webex",
+    "category": "productivity",
+    "status": "coming_soon",
+    "description": "War-room threads and posted RCA snippets on the incident bridge.",
+    "reads": ["Bot token", "Room ID"],
+    "writes": ["Thread summaries", "Posted updates"],
+    "tools": ["get_collaboration_context", "post_collaboration_update"],
+    "apis": []
+  }
+]

@@ -129,6 +129,63 @@ def list_tickets() -> list[dict[str, Any]]:
     return sorted(TICKETS, key=lambda t: str(t.get("id", "")), reverse=True)
 
 
+_TOOL_ACTIVITY: dict[str, list[dict[str, Any]]] = {}
+
+PATCHABLE_TICKET_FIELDS = frozenset({"status", "severity", "assignee", "summary", "title"})
+
+
+def patch_ticket(
+    ticket_id: str,
+    fields: dict[str, Any],
+    *,
+    source: str = "tool",
+    work_note: str | None = None,
+) -> dict[str, Any]:
+    ticket = get_ticket(ticket_id)
+    if not ticket:
+        return {"error": "not_found", "ticket_id": ticket_id}
+    applied: dict[str, Any] = {}
+    for key, val in fields.items():
+        if key in PATCHABLE_TICKET_FIELDS and val is not None:
+            ticket[key] = val
+            applied[key] = val
+    if work_note:
+        notes = ticket.setdefault("work_notes", [])
+        if not isinstance(notes, list):
+            notes = []
+            ticket["work_notes"] = notes
+        entry = {"at": datetime.now(timezone.utc).isoformat(), "source": source, "text": work_note.strip()}
+        notes.append(entry)
+        applied["work_note"] = work_note.strip()
+    try:
+        _persist_tickets()
+    except OSError as exc:
+        return {"error": "persist_failed", "detail": str(exc)}
+    event = {
+        "id": f"{ticket_id}-tool-{len(_TOOL_ACTIVITY.get(ticket_id, []))}",
+        "at": datetime.now(timezone.utc).isoformat(),
+        "kind": "system",
+        "title": f"Ticket updated ({source})",
+        "detail": ", ".join(f"{k}={v}" for k, v in applied.items()) or "work note added",
+    }
+    _TOOL_ACTIVITY.setdefault(ticket_id, []).append(event)
+    return {"ticket_id": ticket_id, "applied": applied, "ticket": ticket}
+
+
+def tool_activity(ticket_id: str) -> list[dict[str, Any]]:
+    return list(_TOOL_ACTIVITY.get(ticket_id, []))
+
+
+def tool_invocations(ticket_id: str) -> list[dict[str, Any]]:
+    """Tool calls recorded on copilot messages for a ticket."""
+    rows: list[dict[str, Any]] = []
+    for m in thread(ticket_id):
+        for t in m.tools or []:
+            rows.append({**t, "at": m.at, "model": m.model})
+    rows.sort(key=lambda r: r.get("at") or "", reverse=True)
+    return rows
+
+
 def get_ticket(ticket_id: str) -> dict[str, Any] | None:
     _sync_tickets_from_disk_if_newer()
     return next((t for t in TICKETS if t["id"] == ticket_id), None)
@@ -362,6 +419,8 @@ def ticket_activity(ticket_id: str) -> list[dict[str, Any]]:
                 "model": m.model,
             }
         )
+    for ev in tool_activity(ticket_id):
+        events.append(ev)
     events.sort(key=lambda e: e["at"], reverse=True)
     return events
 

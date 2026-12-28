@@ -47,7 +47,8 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       { id: "copilot", label: "Copilot", icon: "copilot" },
       { id: "instructions", label: "Agent Instruction", icon: "instructions", chapterMin: 1 },
-      { id: "tools", label: "Tools", icon: "tools" },
+      { id: "utilities", label: "Utilities", icon: "tools" },
+      { id: "tools", label: "Tools", icon: "stack" },
       { id: "knowledge", label: "Knowledge", icon: "knowledge", chapterMin: 2 },
     ],
   },
@@ -64,6 +65,7 @@ export const NAV_PAGE_TITLE: Record<NavView, string> = {
   incidents: "Incident",
   copilot: "Copilot",
   instructions: "Agent Instruction",
+  utilities: "Utilities",
   tools: "Tools",
   knowledge: "Knowledge",
   diagnostics: "Operations",

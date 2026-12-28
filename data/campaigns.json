@@ -132,5 +132,33 @@
     ],
     "created_at": "2026-12-26T19:29:13.146286+00:00",
     "summary": ""
+  },
+  {
+    "id": "CMP-006",
+    "ticket_ids": [
+      "INC-1094",
+      "INC-1095",
+      "INC-1096"
+    ],
+    "approval_ids": [
+      "APR-011",
+      "APR-012",
+      "APR-013"
+    ],
+    "title": "Chargeback webhooks incident campaign",
+    "template_id": "chargeback_webhook_miss",
+    "severity": "SEV-2",
+    "scope_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations"
+    ],
+    "cluster_ids": [
+      "checkout-web",
+      "mobile-app",
+      "partner-integrations"
+    ],
+    "created_at": "2026-12-27T17:42:18.261015+00:00",
+    "summary": ""
   }
 ]

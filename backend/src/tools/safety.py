@@ -11,7 +11,16 @@ from chapter_gate import at_least
 from observability import schemas
 
 ALLOWED_TOOLS = frozenset(
-    {"lookup_user", "get_process_info", "query_runbooks", "create_change_request"},
+    {
+        "lookup_user",
+        "get_process_info",
+        "create_change_request",
+        "update_ticket",
+        "get_crm_context",
+        "get_collaboration_context",
+        "post_collaboration_update",
+        "search_similar_incidents",
+    },
 )
 
 # Lab stand-in for JWT scopes / API keys

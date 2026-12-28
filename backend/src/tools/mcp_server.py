@@ -1,4 +1,4 @@
-"""In-process MCP tool server — Chapter 3 MCP path."""
+"""In-process MCP tool server — Chapter 3 MCP path (no runbook tool — RAG is Chapter 2)."""
 
 from __future__ import annotations
 
@@ -31,14 +31,40 @@ def get_mcp_server() -> Any:
         return core.get_process_info(ticket_id)
 
     @mcp.tool
-    def query_runbooks(query: str) -> dict[str, Any]:
-        """Retrieve runbook chunks from pgvector-backed RAG."""
-        return core.query_runbooks(query)
-
-    @mcp.tool
     def create_change_request(ticket_id: str, summary: str) -> dict[str, Any]:
         """Propose a change request linked to the ticket."""
         return core.create_change_request(ticket_id, summary)
+
+    @mcp.tool
+    def update_ticket(ticket_id: str, work_note: str = "", status: str = "", severity: str = "", assignee: str = "") -> dict[str, Any]:
+        """Add work note or update ticket fields in ITSM."""
+        return core.update_ticket(
+            ticket_id,
+            work_note=work_note or None,
+            status=status or None,
+            severity=severity or None,
+            assignee=assignee or None,
+        )
+
+    @mcp.tool
+    def get_crm_context(ticket_id: str) -> dict[str, Any]:
+        """Salesforce / CRM account context for customer impact."""
+        return core.get_crm_context(ticket_id)
+
+    @mcp.tool
+    def get_collaboration_context(ticket_id: str) -> dict[str, Any]:
+        """Webex / bridge thread summary for voice context."""
+        return core.get_collaboration_context(ticket_id)
+
+    @mcp.tool
+    def post_collaboration_update(ticket_id: str, message: str) -> dict[str, Any]:
+        """Post an RCA or status update to the collaboration bridge."""
+        return core.post_collaboration_update(ticket_id, message)
+
+    @mcp.tool
+    def search_similar_incidents(query: str) -> dict[str, Any]:
+        """Search historical incidents similar to the query."""
+        return core.search_similar_incidents(query)
 
     _mcp = mcp
     return mcp
