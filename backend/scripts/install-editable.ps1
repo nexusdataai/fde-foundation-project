@@ -3,6 +3,7 @@ $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 python -m pip install -U pip setuptools wheel
 python -m pip install -r requirements.txt
+if ($LASTEXITCODE -ne 0) { throw "pip install failed (exit $LASTEXITCODE)" }
 python -m pip install -e . --no-deps
 Write-Host ""
 Write-Host "Installed. Start API:"

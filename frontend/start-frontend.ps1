@@ -25,5 +25,5 @@ if (-not $env:VITE_API_BASE) { $env:VITE_API_BASE = "http://127.0.0.1:8100" }
 $hostName = if ($env:VITE_DEV_HOST) { $env:VITE_DEV_HOST } else { "0.0.0.0" }
 $port = if ($env:VITE_DEV_PORT) { $env:VITE_DEV_PORT } else { "5174" }
 
-Write-Host "[start-frontend] VITE_API_BASE=$($env:VITE_API_BASE) — http://${hostName}:${port}"
+Write-Host "[start-frontend] VITE_API_BASE=$($env:VITE_API_BASE) - open http://localhost:${port}"
 npm run dev -- --host $hostName --port $port

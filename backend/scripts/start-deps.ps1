@@ -9,7 +9,7 @@ $PostgresDsnDefault = "postgresql://copilot:copilot@127.0.0.1:5433/copilot"
 $RedisUrlDefault = "redis://127.0.0.1:6380/0"
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-    Write-Host "[start-deps] docker not found — skip Postgres/Redis (RAG falls back to in-memory)."
+    Write-Host "[start-deps] docker not found - skip Postgres/Redis (RAG falls back to in-memory)."
     exit 0
 }
 if (-not (Test-Path $ComposeFile)) {
@@ -25,19 +25,19 @@ if (-not (Test-Path $envFile) -and (Test-Path $envExample)) {
 
 $compose = Get-DockerComposeCommand
 if (-not $compose) {
-    Write-Host "[start-deps] docker compose not available — skipping Postgres/Redis."
+    Write-Host "[start-deps] docker compose not available - skipping Postgres/Redis."
     exit 0
 }
 
 Write-Host "[start-deps] compose up -d --wait postgres redis ($ComposeFile)..."
 try {
-    Invoke-Compose -ComposeCmd $compose -ComposeFile $ComposeFile -Args @("up", "-d", "--wait", "--wait-timeout", "120", "postgres", "redis")
+    $null = Invoke-Compose -ComposeCmd $compose -ComposeFile $ComposeFile -ComposeArgs @("up", "-d", "--wait", "--wait-timeout", "120", "postgres", "redis")
 } catch {
     Write-Host "[start-deps] compose --wait failed; polling pg_isready..."
     $tries = 0
     $ready = $false
     while (-not $ready -and $tries -lt 90) {
-        $code = Invoke-Compose -ComposeCmd $compose -ComposeFile $ComposeFile -AllowFailure -Args @(
+        $code = Invoke-Compose -ComposeCmd $compose -ComposeFile $ComposeFile -AllowFailure -ComposeArgs @(
             "exec", "-T", "postgres", "pg_isready", "-U", "copilot"
         )
         if ($code -eq 0) { $ready = $true; break }
@@ -45,7 +45,7 @@ try {
         $tries++
     }
     if (-not $ready) {
-        Invoke-Compose -ComposeCmd $compose -ComposeFile $ComposeFile -Args @("ps", "postgres")
+        $null = Invoke-Compose -ComposeCmd $compose -ComposeFile $ComposeFile -ComposeArgs @("ps", "postgres")
         throw "Postgres did not become ready in time."
     }
 }

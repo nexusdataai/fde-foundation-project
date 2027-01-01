@@ -77,12 +77,7 @@ def ensure_extension() -> bool:
 
         conn = psycopg.connect(settings.postgres_dsn)
         conn.autocommit = True
-        try:
-            from pgvector.psycopg import register_vector
-
-            register_vector(conn)
-        except ImportError:
-            pass
+        # Do not register_vector() here: it fails until the extension exists.
         with conn.cursor() as cur:
             cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
         conn.close()

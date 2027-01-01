@@ -1,4 +1,4 @@
-# One-shot local API: optional deps (Ch2+) → venv → editable install → uvicorn (see serve.py).
+# One-shot local API: optional deps (Ch2+) -> venv -> editable install -> uvicorn (see serve.py).
 # Run: .\backend\start-backend.ps1   or   backend\start-backend.cmd
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "scripts\_windows.ps1")
@@ -17,13 +17,22 @@ function Get-FoundationChapter {
         return [int]$Matches[1]
     }
     if (Get-Command git -ErrorAction SilentlyContinue) {
-        $ref = git -C $RepoRoot describe --tags --always 2>$null
-        if ($ref -match 'chapter-(\d+)') { return [int]$Matches[1] }
+        # `git describe` reports the nearest tag (e.g. chapter-1-13-gXXXX on main), so pick the
+        # highest chapter-N tag that is an ancestor of HEAD instead.
+        $best = 0
+        $ErrorActionPreference = "Continue"  # function scope: git errors outside a repo are not fatal
+        foreach ($tag in (git -C $RepoRoot tag --list "chapter-*" 2>$null)) {
+            if ($tag -notmatch '^chapter-(\d+)$') { continue }
+            git -C $RepoRoot merge-base --is-ancestor $tag HEAD 2>$null
+            if ($LASTEXITCODE -eq 0 -and [int]$Matches[1] -gt $best) { $best = [int]$Matches[1] }
+        }
+        if ($best -gt 0) { return $best }
     }
     return 5
 }
 
 $chapter = Get-FoundationChapter
+$env:INCIDENT_COPILOT_CHAPTER = "$chapter"
 if (-not $env:FOUNDATION_LAB_GIT_REF) {
     $env:FOUNDATION_LAB_GIT_REF = "chapter-$chapter"
 }
@@ -33,10 +42,10 @@ if ($env:FDE_START_DEPS -eq "1" -or $chapter -ge 2) { $depsWanted = $true }
 if ($env:FDE_SKIP_DEPS -eq "1") { $depsWanted = $false }
 
 if (-not $depsWanted) {
-    Write-Host "[start-backend] Chapter $chapter — FastAPI only (no Docker Compose)."
+    Write-Host "[start-backend] Chapter $chapter - FastAPI only (no Docker Compose)."
 }
 if ($depsWanted) {
-    Write-Host "[start-backend] Chapter $chapter — Postgres (pgvector) + Redis via backend\docker-compose.yaml (set FDE_SKIP_DEPS=1 to skip)..."
+    Write-Host "[start-backend] Chapter $chapter - Postgres (pgvector) + Redis via backend\docker-compose.yaml (set FDE_SKIP_DEPS=1 to skip)..."
     . (Join-Path $BackendRoot "scripts\start-deps.ps1")
     if (-not $env:POSTGRES_DSN) { $env:POSTGRES_DSN = "postgresql://copilot:copilot@127.0.0.1:5433/copilot" }
     if (-not $env:REDIS_URL) { $env:REDIS_URL = "redis://127.0.0.1:6380/0" }
@@ -81,5 +90,5 @@ $apiPort = if ($env:UVICORN_PORT) { [int]$env:UVICORN_PORT } else { 8100 }
 $killPort = $env:FDE_KILL_PORT -ne "0"
 Stop-ListenerOnPort -Port $apiPort -IfEnabled:$killPort
 
-Write-Host "[start-backend] chapter=$chapter PYTHONPATH=src — http://127.0.0.1:${apiPort}"
+Write-Host "[start-backend] chapter=$chapter PYTHONPATH=src - http://127.0.0.1:${apiPort}"
 python -m serve
