@@ -56,18 +56,32 @@ function Invoke-Compose {
 function Stop-ListenerOnPort {
     param([int]$Port, [switch]$IfEnabled)
     if (-not $IfEnabled) { return }
-    $owners = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
-        Select-Object -ExpandProperty OwningProcess -Unique
-    foreach ($id in $owners) {
-        $proc = Get-Process -Id $id -ErrorAction SilentlyContinue
-        if (-not $proc) { continue }
-        # Only stop a previous Python API. Killing e.g. Docker Desktop's port proxy would take Docker down.
-        if ($proc.ProcessName -notlike "python*") {
-            throw "Port $Port is in use by $($proc.ProcessName) (PID $id). Stop it, or set UVICORN_PORT to another port."
+    # Repeat until free: when several servers share the port, Windows reports only one of them.
+    for ($round = 0; $round -lt 20; $round++) {
+        $owners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty OwningProcess -Unique)
+        if (-not $owners) { return }
+        foreach ($id in $owners) {
+            $proc = Get-Process -Id $id -ErrorAction SilentlyContinue
+            # Only stop a previous Python API. Killing e.g. Docker Desktop's port proxy would take Docker down.
+            if ($proc -and $proc.ProcessName -notlike "python*") {
+                throw "Port $Port is in use by $($proc.ProcessName) (PID $id). Stop it, or set UVICORN_PORT to another port."
+            }
         }
-        Write-Host "[start-backend] Stopping previous API (PID $id) on port $Port (set FDE_KILL_PORT=0 to skip)."
-        Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+        # uvicorn --reload serves from child processes that inherit the socket and outlive the parent
+        # (Windows then still reports the dead parent as owner), so stop the whole tree.
+        $python = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -like "python*" })
+        $targets = @($owners)
+        for ($i = 0; $i -lt $targets.Count; $i++) {
+            $parent = $targets[$i]
+            $targets += @($python | Where-Object { $_.ParentProcessId -eq $parent -and $targets -notcontains $_.ProcessId } |
+                ForEach-Object { $_.ProcessId })
+        }
+        Write-Host "[start-backend] Stopping previous API on port $Port (PIDs $($targets -join ', '); set FDE_KILL_PORT=0 to skip)."
+        foreach ($id in $targets) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Milliseconds 500
     }
+    throw "Port $Port is still in use after stopping the previous API."
 }
 
 function Activate-BackendVenv {
