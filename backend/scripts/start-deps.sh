@@ -3,8 +3,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-COMPOSE_FILE="${REPO_ROOT}/docker-compose.yaml"
+BACKEND_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+REPO_ROOT="$(cd "${BACKEND_ROOT}/.." && pwd)"
+COMPOSE_FILE="${BACKEND_ROOT}/docker-compose.yaml"
 
 POSTGRES_DSN_DEFAULT="postgresql://copilot:copilot@127.0.0.1:5433/copilot"
 REDIS_URL_DEFAULT="redis://127.0.0.1:6380/0"
@@ -19,7 +20,7 @@ if [[ ! -f "$COMPOSE_FILE" ]]; then
   exit 1
 fi
 
-# compose loads env_file: .env for the api service — create from example if missing.
+# Repo .env may hold POSTGRES_DSN / REDIS_URL for the host-run API.
 if [[ ! -f "${REPO_ROOT}/.env" ]]; then
   if [[ -f "${REPO_ROOT}/.env.example" ]]; then
     echo "[start-deps] Creating ${REPO_ROOT}/.env from .env.example (add API keys when needed)."

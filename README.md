@@ -4,6 +4,8 @@ Teaching app for **Agentic AI Foundation** ([nexus-training](https://github.com/
 
 Stack: FastAPI + React/Vite, Pydantic AI orchestration (Ch3+), Pydantic Logfire (Ch4+), optional Postgres/Redis/Qdrant.
 
+Repo layout (shared with Telco Revup): [docs/REPO_LAYOUT.md](docs/REPO_LAYOUT.md) — `backend/`, `deploy/`, `docs/`, `events/`, `frontend/`, `scripts/`, `tests/`.
+
 Nexus Lab workspaces mount this repo at **`/workspace/fde-foundation-project`**. See [docs/CHAPTERS.md](docs/CHAPTERS.md) for checkout commands.
 
 ## Chapter matrix
@@ -26,11 +28,15 @@ git fetch --tags origin && git checkout chapter-1   # match your module
 
 ```bash
 git checkout chapter-1
-./backend/start-backend.sh    # API on :8100
-./frontend/start-frontend.sh  # Vite on :5174
+./backend/start-backend.sh    # API on :8100 (Windows: `backend\start-backend.cmd`)
+./frontend/start-frontend.sh  # Vite on :5174 (Windows: `frontend\start-frontend.cmd`)
 ```
 
-**Chapter 2+** (RAG + optional Redis memory — `./backend/start-backend.sh` runs `docker compose up -d postgres redis` and sets `POSTGRES_DSN` / `REDIS_URL`). Skip with `FDE_SKIP_DEPS=1`. Force on Chapter 1 with `FDE_START_DEPS=1`.
+**Chapter 1** — backend only (`./backend/start-backend.sh`); no Docker Compose.
+
+**Chapter 2+** — same backend script also starts **Postgres (pgvector) + Redis** via `backend/docker-compose.yaml`, then runs FastAPI on the host. Skip deps with `FDE_SKIP_DEPS=1`. Force deps on Chapter 1 with `FDE_START_DEPS=1`.
+
+**Frontend** — always `./frontend/start-frontend.sh` (or `frontend\start-frontend.cmd`) on the host; not started by Compose in dev.
 
 Manual equivalent:
 
@@ -60,12 +66,15 @@ From the **repo root** you may run `scripts\install-editable.cmd` (wrapper) only
 
 In a **browser lab** pod, run without `--reload` (or `python -m serve` after install). With reload enabled on some hosts, uvicorn can fail with `PermissionError` on signal handling.
 
-## Full stack (Chapter 5)
+## Full lab (Chapter 5)
 
 ```bash
 cp .env.example .env
-docker compose up --build
+./backend/start-backend.sh    # Compose deps + API :8100
+./frontend/start-frontend.sh  # Vite :5174
 ```
+
+Optional Kubernetes: `./deploy/deploy.sh` (build, load images, apply). See [deploy/README.md](deploy/README.md).
 
 Demo steps: [docs/DEMO.md](docs/DEMO.md). Stack map: [docs/STACK.md](docs/STACK.md).
 

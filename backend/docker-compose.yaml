@@ -1,0 +1,27 @@
+# FDE Foundation — backend dev data plane (Chapter 2+).
+# Started automatically by backend/start-backend.* — not used on Chapter 1.
+#   cd backend && docker compose up -d --wait postgres redis
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: copilot
+      POSTGRES_PASSWORD: copilot
+      POSTGRES_DB: copilot
+    ports:
+      - "5433:5432"
+    volumes:
+      - copilot-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U copilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+
+volumes:
+  copilot-pg:

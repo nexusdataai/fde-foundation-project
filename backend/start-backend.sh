@@ -46,8 +46,13 @@ if [[ "${FDE_SKIP_DEPS:-}" == "1" ]]; then
   DEPS_WANTED=0
 fi
 
+if [[ "$DEPS_WANTED" -eq 0 ]]; then
+  echo "[start-backend] Chapter ${LAB_CHAPTER} — FastAPI only (no Docker Compose)."
+else
+  echo "[start-backend] Chapter ${LAB_CHAPTER} — starting Postgres (pgvector) + Redis via backend/docker-compose.yaml (FDE_SKIP_DEPS=1 to skip)..."
+fi
+
 if [[ "$DEPS_WANTED" -eq 1 ]]; then
-  echo "[start-backend] Chapter ${LAB_CHAPTER} — starting Postgres (pgvector) + Redis (FDE_SKIP_DEPS=1 to skip)..."
   # shellcheck source=/dev/null
   source "${ROOT}/scripts/start-deps.sh"
   export POSTGRES_DSN="${POSTGRES_DSN:-postgresql://copilot:copilot@127.0.0.1:5433/copilot}"

@@ -1,47 +1,154 @@
+# FDE Foundation (Incident Copilot) — K8s manifest. Placeholders filled by deploy/deploy.sh.
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: incident-copilot
+  name: incident-copilot-local
+  labels:
+    app.kubernetes.io/name: incident-copilot
+    app.kubernetes.io/part-of: nexus
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: incident-copilot-local-config
+  namespace: incident-copilot-local
+  labels:
+    app.kubernetes.io/name: incident-copilot
+data:
+  UVICORN_HOST: "0.0.0.0"
+  UVICORN_PORT: "8100"
+  CORS_ORIGINS: "*"
+  RUNBOOKS_DIR: "/app/data/runbooks"
+  POSTGRES_DSN: ""
+  REDIS_URL: ""
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: copilot-api
-  namespace: incident-copilot
+  name: incident-copilot-local-backend
+  namespace: incident-copilot-local
+  labels:
+    app: incident-copilot-local-backend
+    app.kubernetes.io/name: incident-copilot
+    app.kubernetes.io/component: server
 spec:
   replicas: 1
   selector:
-    matchLabels: { app: copilot-api }
+    matchLabels:
+      app: incident-copilot-local-backend
   template:
     metadata:
-      labels: { app: copilot-api }
+      labels:
+        app: incident-copilot-local-backend
+        app.kubernetes.io/component: server
     spec:
       containers:
         - name: api
-          image: incident-copilot-api:pw5
+          image: incident-copilot-api:local
+          imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 8100
-          env:
-            - name: CORS_ORIGINS
-              value: "*"
-            - name: RUNBOOKS_DIR
-              value: /app/data/runbooks
+            - name: http
+              containerPort: 8100
+          envFrom:
+            - configMapRef:
+                name: incident-copilot-local-config
           readinessProbe:
-            httpGet: { path: /health, port: 8100 }
-            initialDelaySeconds: 5
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
             periodSeconds: 10
           livenessProbe:
-            httpGet: { path: /health, port: 8100 }
-            initialDelaySeconds: 15
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
             periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: copilot-api
-  namespace: incident-copilot
+  name: incident-copilot-local-backend-svc
+  namespace: incident-copilot-local
+  labels:
+    app.kubernetes.io/name: incident-copilot
+    app.kubernetes.io/component: server
 spec:
-  selector: { app: copilot-api }
+  type: ClusterIP
+  selector:
+    app: incident-copilot-local-backend
   ports:
-    - port: 8100
-      targetPort: 8100
+    - name: http
+      port: 8100
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incident-copilot-local-frontend
+  namespace: incident-copilot-local
+  labels:
+    app: incident-copilot-local-frontend
+    app.kubernetes.io/name: incident-copilot
+    app.kubernetes.io/component: ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: incident-copilot-local-frontend
+  template:
+    metadata:
+      labels:
+        app: incident-copilot-local-frontend
+        app.kubernetes.io/component: ui
+    spec:
+      containers:
+        - name: ui
+          image: incident-copilot-ui:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: incident-copilot-local-frontend-svc
+  namespace: incident-copilot-local
+  labels:
+    app.kubernetes.io/name: incident-copilot
+    app.kubernetes.io/component: ui
+spec:
+  type: ClusterIP
+  selector:
+    app: incident-copilot-local-frontend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
