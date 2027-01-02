@@ -17,7 +17,7 @@ export function ToolsOverviewTab({ chapter }: { chapter: number }) {
       <h2 className="nx-reasoning-title">Chapter 2 RAG vs Chapter 3 tools</h2>
       <p className="nx-reasoning-lede">
         <strong>Chapter 2 (Knowledge)</strong> injects runbook chunks into every Copilot turn via pgvector — no runbook
-        tool in Chapter 3+. <strong>Chapter 3 (Tools)</strong> adds HTTP and MCP connectors for telemetry, CRM, Webex,
+        tool in Chapter 3+. <strong>Chapter 3 (Connectors)</strong> adds HTTP and MCP connectors for telemetry, CRM, Webex,
         ITSM updates, and changes.
       </p>
       <div className="nx-instr-diff-table-wrap">
@@ -66,30 +66,29 @@ export function ToolsOverviewTab({ chapter }: { chapter: number }) {
   );
 }
 
-type CategoryFilter = "all" | "business" | "operations" | "productivity";
-
-const CATEGORY_CHIP: { id: CategoryFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "business", label: "Business systems" },
-  { id: "operations", label: "Operations" },
-  { id: "productivity", label: "Productivity" },
-];
-
-const CONNECTOR_TILE: Record<string, { abbr: string; className: string }> = {
-  itsm: { abbr: "SN", className: "nx-connector-card__icon--itsm" },
-  observability: { abbr: "OB", className: "nx-connector-card__icon--obs" },
-  salesforce: { abbr: "SF", className: "nx-connector-card__icon--sfdc" },
-  webex: { abbr: "WX", className: "nx-connector-card__icon--webex" },
+/** Simple line icons (24x24) for the connector tiles. Unknown connectors fall back to their initials. */
+const CONNECTOR_ICON: Record<string, ReactNode> = {
+  itsm: (
+    <>
+      <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V7z" />
+      <path d="M14 5v14" strokeDasharray="2 2" />
+    </>
+  ),
+  observability: <path d="M3 12h4l3-8 4 16 3-8h4" />,
+  salesforce: <path d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9a4.5 4.5 0 0 1 .5 9H7z" />,
+  webex: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z" />
+    </>
+  ),
 };
-
 export function ToolsCatalogTab({ apiBase, chapter }: { apiBase: string; chapter: number }) {
   const [connectors, setConnectors] = useState<CatalogConnector[]>([]);
   const [preview, setPreview] = useState(false);
   const [err, setErr] = useState("");
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<CategoryFilter>("all");
   const [configureId, setConfigureId] = useState<string | null>(null);
-
   useEffect(() => {
     void fetch(`${apiBase}/v1/tools/connectors/catalog`)
       .then((r) => r.json())
@@ -99,40 +98,26 @@ export function ToolsCatalogTab({ apiBase, chapter }: { apiBase: string; chapter
       })
       .catch((e) => setErr(String(e)));
   }, [apiBase, chapter]);
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return connectors.filter((c) => {
-      if (category !== "all" && c.category !== category) return false;
       if (!q) return true;
       const blob = `${c.name} ${c.vendor} ${c.description} ${(c.tools ?? []).join(" ")}`.toLowerCase();
       return blob.includes(q);
     });
-  }, [connectors, category, query]);
-
+  }, [connectors, query]);
   const active = configureId ? connectors.find((c) => c.id === configureId) : null;
-
-  const countInCategory = (id: CategoryFilter) =>
-    connectors.filter((c) => {
-      const q = query.trim().toLowerCase();
-      const matchesQ =
-        !q || `${c.name} ${c.vendor} ${c.description} ${(c.tools ?? []).join(" ")}`.toLowerCase().includes(q);
-      if (!matchesQ) return false;
-      return id === "all" || c.category === id;
-    }).length;
-
   const openConfigure = (c: CatalogConnector) => {
     if (c.catalog_status !== "available" || chapter < 3) return;
     setConfigureId(c.id);
   };
-
   return (
     <div className="nx-knowledge-tab nx-connector-catalog">
       <header className="nx-connector-hero">
-        <h2 className="nx-connector-hero__title">Connector catalogue</h2>
+        <h2 className="nx-connector-hero__title">Connectors</h2>
         <p className="nx-connector-hero__lede">
-          The systems Incident Copilot can read from and act on. Open a connector to set connectivity or run API
-          diagnostics.
+          Configure the enterprise integrations Incident Copilot can read from and act on. Open a connector to set
+          connectivity or run API diagnostics.
         </p>
       </header>
       {err ? <div className="nx-alert nx-alert--error">{err}</div> : null}
@@ -142,20 +127,8 @@ export function ToolsCatalogTab({ apiBase, chapter }: { apiBase: string; chapter
           <code>INCIDENT_COPILOT_CHAPTER=3</code> to configure connectors and run diagnostics.
         </PreviewBanner>
       ) : null}
-      <div className="nx-connector-toolbar">
-        <div className="nx-connector-chips" role="group" aria-label="Connector category">
-          {CATEGORY_CHIP.map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              className={`nx-connector-chip${category === chip.id ? " nx-connector-chip--active" : ""}`}
-              onClick={() => setCategory(chip.id)}
-            >
-              {chip.label}
-              <span className="nx-connector-chip__count">{countInCategory(chip.id)}</span>
-            </button>
-          ))}
-        </div>
+      <div className="nx-connector-section-bar">
+        <h3 className="nx-connector-section-title">Enterprise integrations</h3>
         <input
           type="search"
           className="nx-connector-search"
@@ -167,62 +140,49 @@ export function ToolsCatalogTab({ apiBase, chapter }: { apiBase: string; chapter
       </div>
       <div className="nx-connector-grid">
         {filtered.map((c) => {
-          const tile = CONNECTOR_TILE[c.id] ?? { abbr: initials(c.vendor ?? c.name), className: "" };
-          const interactive = c.catalog_status === "available" && chapter >= 3;
-          const CardTag = interactive ? "button" : "article";
+          const icon = CONNECTOR_ICON[c.id];
+          const available = c.catalog_status === "available";
+          const interactive = available && chapter >= 3;
           return (
-            <CardTag
-              key={c.id}
-              type={interactive ? "button" : undefined}
-              className={`nx-connector-card${interactive ? " nx-connector-card--interactive" : ""}`}
-              onClick={interactive ? () => openConfigure(c) : undefined}
-            >
-              <header className="nx-connector-card__head">
-                <div className={`nx-connector-card__icon ${tile.className}`} aria-hidden>
-                  {tile.abbr}
+            <article key={c.id} className="nx-connector-card">
+              <div className="nx-connector-card__top">
+                <div className="nx-connector-card__icon" aria-hidden>
+                  {icon ? (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                      {icon}
+                    </svg>
+                  ) : (
+                    initials(c.vendor ?? c.name)
+                  )}
                 </div>
-                <div className="nx-connector-card__titles">
-                  <h3 className="nx-connector-card__title">{c.name}</h3>
-                  <p className="nx-connector-card__subtitle">
-                    {c.vendor ? `${c.vendor} · ` : ""}
-                    {categorySubtitle(c.category)}
-                  </p>
-                </div>
-              </header>
-              <p className="nx-connector-card__desc">{c.description}</p>
-              <p className="nx-connector-card__rw">
-                <span className="nx-connector-card__rw-label">Reads:</span> {quietList(c.reads)}
-                <span className="nx-connector-card__rw-sep" aria-hidden>
-                  ·
-                </span>
-                <span className="nx-connector-card__rw-label">Writes:</span> {quietList(c.writes)}
-              </p>
-              <span className="nx-connector-card__spacer" />
-              <footer className="nx-connector-card__foot">
-                <span className={`nx-connector-status nx-connector-status--${statusClass(c, chapter)}`}>
+                <span className={`nx-connector-pill${available ? "" : " nx-connector-pill--soon"}`}>
                   {statusLabel(c)}
                 </span>
-                {interactive ? (
-                  <span className="nx-connector-configure">
-                    Configure <span aria-hidden>→</span>
-                  </span>
-                ) : c.catalog_status === "available" ? (
-                  <span className="nx-connector-configure nx-connector-configure--muted">Configure (Ch3)</span>
-                ) : (
-                  <span className="nx-connector-configure nx-connector-configure--muted">Coming soon</span>
-                )}
-              </footer>
-            </CardTag>
+              </div>
+              <h3 className="nx-connector-card__title">{c.name}</h3>
+              <p className="nx-connector-card__desc">{c.description}</p>
+              <span className="nx-connector-card__spacer" />
+              <button
+                type="button"
+                className="nx-connector-open"
+                disabled={!interactive}
+                onClick={() => openConfigure(c)}
+                aria-label={`Open ${c.name}`}
+              >
+                <span aria-hidden className="nx-connector-open__play" />
+                {interactive ? "Open connector" : available ? "Open connector (Chapter 3)" : "Coming soon"}
+              </button>
+            </article>
           );
         })}
       </div>
+      {filtered.length === 0 && !err ? <p className="nx-connector-empty">No connectors match your search.</p> : null}
       {active ? (
         <ConnectorConfigureDrawer apiBase={apiBase} connector={active} chapter={chapter} onClose={() => setConfigureId(null)} />
       ) : null}
     </div>
   );
 }
-
 function PreviewBanner({ children }: { children: ReactNode }) {
   return <p className="nx-connector-preview-banner">{children}</p>;
 }
@@ -236,22 +196,8 @@ function initials(label: string) {
     .toUpperCase();
 }
 
-function quietList(items?: string[]) {
-  return (items ?? []).join(", ");
-}
 
-function categorySubtitle(cat?: string) {
-  if (cat === "business") return "Business system";
-  if (cat === "operations") return "Operations";
-  if (cat === "productivity") return "Productivity";
-  return "Connector";
-}
 
-function statusClass(c: CatalogConnector, ch: number) {
-  if (c.catalog_status === "coming_soon") return "soon";
-  if (ch >= 3 && c.mode === "live") return "live";
-  return "available";
-}
 
 function statusLabel(c: CatalogConnector) {
   if (c.catalog_status === "coming_soon") return "Coming soon";

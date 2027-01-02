@@ -8,6 +8,7 @@ const paths: Record<string, string> = {
   knowledge: "M3 4h10v9H3zm2 2v5m6-5v5M6 14v3h4",
   tools: "M5.5 3.5 7 5M3 11h2l2.5-6 3.5 9.5 2-5h2.5",
   instructions: "M5 2.5h6l2 2v9.5H3V2.5zm2 3.5h6M7 9.5h6M7 12h4",
+  connectors: "M6 2v3M10 2v3M4.5 5h7v3a3.5 3.5 0 0 1-7 0V5zM8 11.5V14",
   stack: "M3 4h10v3H3zm0 5h10v3H3zm0 5h6v3H3z",
   cockpit: "M2 2h6.5v12H2zm8.5 0h3.5v5.5h-3.5zm0 6.5h3.5v5.5h-3.5z",
   settings:

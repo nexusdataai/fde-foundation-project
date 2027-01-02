@@ -50,7 +50,7 @@ function SectionPagebar({
   );
 }
 
-/** Slim page header — Tools / Knowledge use inline section tabs (Data Plane pattern). */
+/** Slim page header — Connectors / Knowledge use inline section tabs (Data Plane pattern). */
 export function WorkspacePageTabs({
   chapter,
   active,
@@ -111,7 +111,7 @@ export function WorkspacePageTabs({
     return (
       <SectionPagebar
         title={NAV_PAGE_TITLE.tools}
-        hintLabel="About Tools"
+        hintLabel="About Connectors"
         hintText={TOOLS_PAGE_DESCRIPTION}
         tabs={TOOLS_TABS.filter((t) => t.enabled)}
         activeTab={toolsTab}

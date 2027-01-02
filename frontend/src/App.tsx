@@ -175,13 +175,13 @@ export function App() {
   const onSearchHit = (hit: SearchHit) => {
     setSearchOpen(false);
     const tid = hit.ticket_id ?? (hit.kind === "incident" ? hit.id : undefined);
-    if (hit.tools_tab === "connectivity" || hit.tools_tab === "registry") {
-      setToolsTab("registry");
+    if (hit.tools_tab === "connectivity" || hit.tools_tab === "registry" || hit.tools_tab === "catalog") {
+      setToolsTab("catalog");
     } else if (hit.tools_tab) {
       setUtilitiesTab(hit.tools_tab as UtilitiesTabId);
     }
     let nav = hit.nav as NavView | undefined;
-    if (nav === "tools" && hit.tools_tab !== "connectivity" && hit.tools_tab !== "registry") {
+    if (nav === "tools" && hit.tools_tab !== "connectivity" && hit.tools_tab !== "registry" && hit.tools_tab !== "catalog") {
       nav = "utilities";
     }
     if (tid) {

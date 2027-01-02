@@ -5,6 +5,7 @@ export type NavIconName =
   | "diagnostics"
   | "copilot"
   | "tools"
+  | "connectors"
   | "instructions"
   | "knowledge"
   | "stack"
@@ -48,7 +49,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       { id: "copilot", label: "Copilot", icon: "copilot" },
       { id: "instructions", label: "Agent Instruction", icon: "instructions", chapterMin: 1 },
       { id: "utilities", label: "Utilities", icon: "tools" },
-      { id: "tools", label: "Tools", icon: "stack" },
+      { id: "tools", label: "Connectors", icon: "connectors" },
       { id: "knowledge", label: "Knowledge", icon: "knowledge", chapterMin: 2 },
     ],
   },
@@ -66,7 +67,7 @@ export const NAV_PAGE_TITLE: Record<NavView, string> = {
   copilot: "Copilot",
   instructions: "Agent Instruction",
   utilities: "Utilities",
-  tools: "Tools",
+  tools: "Connectors",
   knowledge: "Knowledge",
   diagnostics: "Operations",
   campaigns: "Campaigns",

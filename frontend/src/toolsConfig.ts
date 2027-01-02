@@ -1,7 +1,7 @@
-/** AI Stack → Tools — external connectors (HTTP tools-api, MCP, …). */
+/** AI Stack → Connectors — external connectors (HTTP tools-api, MCP, …). */
 
 export const TOOLS_PAGE_DESCRIPTION =
-  "Connect Incident Copilot to ITSM, CRM, collaboration, and observability. Runbooks stay on Knowledge (Chapter 2 RAG) — tools here are for live systems only.";
+  "Connect Incident Copilot to ITSM, CRM, collaboration, and observability. Runbooks stay on Knowledge (Chapter 2 RAG) — connectors here are for live systems only.";
 
 export type ToolsTabId = "overview" | "catalog" | "http" | "mcp" | "registry" | "activity";
 
@@ -16,8 +16,9 @@ export const TOOLS_TABS: ToolsTabConfig[] = [
   { id: "catalog", label: "Catalog", enabled: true },
   { id: "http", label: "HTTP connectors", enabled: true },
   { id: "mcp", label: "MCP", enabled: true },
-  { id: "registry", label: "Connector registry", enabled: true },
-  { id: "activity", label: "Activity", enabled: true },
+  // Hidden for now: the catalogue and HTTP connectors cover what is needed. Set enabled: true to bring them back.
+  { id: "registry", label: "Connector registry", enabled: false },
+  { id: "activity", label: "Activity", enabled: false },
 ];
 
 export function defaultToolsTab(): ToolsTabId {

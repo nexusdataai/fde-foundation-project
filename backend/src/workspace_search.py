@@ -65,7 +65,7 @@ def rebuild_index(*, chapter: int = 1) -> int:
         ("copilot", "Copilot", "Ask Nexus about the selected ticket", None, None),
         ("instructions", "Agent Instruction", "Five-block agent prompt tuning (Chapter 1+; RAG-aware in Chapter 2+)", 1, None),
         ("utilities", "Utilities", "Operator utilities (model compare, …)", None, None),
-        ("tools", "Tools", "External tool connectors and connectivity", None, None),
+        ("tools", "Connectors", "External connectors and connectivity", None, None),
         ("knowledge", "Knowledge", "Runbook RAG indexing and retrieval", 2, None),
         ("diagnostics", "Operations", "Monitoring, diagnostics, runbooks, and AI governance", None, None),
     ]
@@ -103,11 +103,11 @@ def rebuild_index(*, chapter: int = 1) -> int:
         _make_doc(
             kind="page",
             doc_id="tool:connectivity",
-            title="Tools connectivity",
-            subtitle="Tools",
+            title="Connector connectivity",
+            subtitle="Connectors",
             body="Connect Copilot to APIs, MCP servers, and operator systems",
             nav="tools",
-            tools_tab="registry",
+            tools_tab="catalog",
         )
     )
 
